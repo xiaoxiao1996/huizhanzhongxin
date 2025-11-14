@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>项目信息</title>
+    <link rel="stylesheet" href="../../css/elementui.css">
+    <link rel="stylesheet" href="../../css/table.css">
+    <script src="../../js/vue.js"></script>
+    <script src="../../js/elementui.js"></script>
+    <script src="../../js/less.min.js"></script>
+    <script src="../../js/FileSaver.js"></script>
+    <script src="../../js/xlsx.js"></script>
+    <script src="../../js/axios.min.js"></script>
+    <script src="../../js/loginfiflter.js"></script>
+    <link rel="stylesheet" href="../../css/scrollbar.css">
+    <style>
+
+    </style>
+</head>
+
+<body>
+    <div id="app" v-cloak>
+        <div class="search">
+            <span class="text">项目名称：</span>
+            <el-input v-model="searchValue" placeholder="请输入项目名称" size="small" class="searchinput" clearable></el-input>
+
+            <span class="text">所在地区：</span>
+            <el-select v-model="regionValue" placeholder="请选择地区" size="small" class="searchinput" clearable>
+
+                <el-option label="北京市" value="北京"></el-option>
+                <el-option label="上海市" value="上海"></el-option>
+                <el-option label="广东省" value="广东"></el-option>
+                <el-option label="浙江省" value="浙江"></el-option>
+            </el-select>
+
+            <el-button type="primary" icon="el-icon-search" size="small" @click="search">搜索</el-button>
+
+            <el-button type="primary" @click="exportExcel" style="float:right" size="small"
+                icon="el-icon-download">导出</el-button>
+            <el-button type="primary" @click="showImportDialog" style="float:right; margin-right: 10px;" size="small"
+                icon="el-icon-upload">导入</el-button>
+            <el-button type="primary" @click="addProject" style="float:right; margin-right: 10px;" size="small"
+                icon="el-icon-plus">添加</el-button>
+
+            <div class="line"></div>
+
+            <el-table :data="tableData.slice((currentPage-1)*pageSize, currentPage*pageSize)" stripe 
+                id="out-table" :header-cell-style="{background: '#f5f7fa', color: '#606266'}" size="medium"
+                style="width: 100%">
+                <template slot="empty">
+                    <el-empty :image-size="60" description="暂无数据"></el-empty>
+                </template>
+
+                <el-table-column label="编号" type="index" :index="indexMethod" width="80"
+                    align="center"></el-table-column>
+                <el-table-column prop="projectName" label="项目名称" min-width="200"></el-table-column>
+                <el-table-column prop="region" label="所在地区" align="center"></el-table-column>
+                <el-table-column prop="projectType" label="项目类型" align="center">
+                    <template slot-scope="scope">
+                        <el-tag :type="getTypeTagType(scope.row.projectType)" size="small">
+                            {{scope.row.projectType}}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="totalArea" label="总建筑面积(㎡)" align="center">
+                    <template slot-scope="scope">
+                        {{scope.row.totalArea.toLocaleString()}}
+                    </template>
+                </el-table-column>
+                <el-table-column prop="publicArea" label="公区总面积(㎡)" align="center">
+                    <template slot-scope="scope">
+                        {{scope.row.publicArea.toLocaleString()}}
+                    </template>
+                </el-table-column>
+                <el-table-column prop="parkingCount" label="车位数量" align="center"></el-table-column>
+                <el-table-column prop="status" label="状态" align="center">
+                    <template slot-scope="scope">
+                        <el-tag :type="getStatusTagType(scope.row.status)" size="small">
+                            {{scope.row.status}}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="180" fixed="right" align="center" v-if="!iframehide">
+                    <template slot-scope="scope">
+                        <el-button-group>
+                            <el-tooltip class="item" effect="dark" content="编辑" placement="top">
+                                <el-button type="primary" icon="el-icon-edit" size="mini"
+                                    @click="editProject(scope.row)"></el-button>
+                            </el-tooltip>
+                            <el-tooltip class="item" effect="dark" content="删除" placement="top">
+                                <el-button type="primary" icon="el-icon-delete" size="mini"
+                                    @click="deleteProject(scope.row)"></el-button>
+                            </el-tooltip>
+                            <el-tooltip class="item" effect="dark" content="详情" placement="top">
+                                <el-button type="primary" icon="el-icon-document" size="mini"
+                                    @click="viewProjectDetail(scope.row)"></el-button>
+                            </el-tooltip>
+                        </el-button-group>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <el-pagination @size-change="handleSizeChange" @current-change="handleCurrentChange"
+                :current-page="currentPage" :page-sizes="[5, 10, 20]" :page-size="pageSize"
+                layout="total, sizes, prev, pager, next, jumper" :total="tableData.length" style="margin-top: 15px;">
+            </el-pagination>
+        </div>
+
+        <!-- 添加/编辑对话框 -->
+        <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" width="600px" @close="closeDialog">
+            <el-form :model="form" :rules="rules" ref="form" label-width="100px">
+                <el-form-item label="项目名称" prop="projectName">
+                    <el-input v-model="form.projectName" placeholder="请输入项目名称" size="small"></el-input>
+                </el-form-item>
+
+                <el-form-item label="所在地区" prop="region">
+                    <el-select v-model="form.region" placeholder="请选择地区" size="small" style="width: 100%">
+                        <el-option label="北京市" value="北京"></el-option>
+                        <el-option label="上海市" value="上海"></el-option>
+                        <el-option label="广州市" value="广东"></el-option>
+                        <el-option label="深圳市" value="深圳"></el-option>
+                        <el-option label="杭州市" value="浙江"></el-option>
+                    </el-select>
+                </el-form-item>
+
+                <el-form-item label="项目类型" prop="projectType">
+                    <el-select v-model="form.projectType" placeholder="请选择项目类型" size="small" style="width: 100%">
+                        <el-option label="住宅" value="住宅"></el-option>
+                        <el-option label="商业" value="商业"></el-option>
+                        <el-option label="写字楼" value="写字楼"></el-option>
+                        <el-option label="工业园" value="工业园"></el-option>
+                        <el-option label="其他" value="其他"></el-option>
+                    </el-select>
+                </el-form-item>
+
+                <el-row :gutter="20">
+                    <el-col :span="12">
+                        <el-form-item label="总建筑面积" prop="totalArea">
+                            <el-input v-model="form.totalArea" type="number" placeholder="请输入面积" size="small">
+                                <template slot="append">㎡</template>
+                            </el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="公区面积" prop="publicArea">
+                            <el-input v-model="form.publicArea" type="number" placeholder="请输入面积" size="small">
+                                <template slot="append">㎡</template>
+                            </el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+
+                <el-form-item label="车位数量" prop="parkingCount">
+                    <el-input v-model="form.parkingCount" type="number" placeholder="请输入车位数量" size="small"></el-input>
+                </el-form-item>
+
+                <el-form-item label="项目状态" prop="status">
+                    <el-radio-group v-model="form.status">
+                        <el-radio label="正常">正常</el-radio>
+                        <el-radio label="暂停">暂停</el-radio>
+                        <el-radio label="完成">完成</el-radio>
+                    </el-radio-group>
+                </el-form-item>
+
+                <el-form-item label="项目描述">
+                    <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入项目描述" maxlength="200"
+                        show-word-limit>
+                    </el-input>
+                </el-form-item>
+            </el-form>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="closeDialog" size="small">取 消</el-button>
+                <el-button type="primary" @click="submitForm" size="small">确 定</el-button>
+            </div>
+        </el-dialog>
+
+    
+
+        <!-- 项目详情对话框 -->
+        <el-dialog title="项目详情" :visible.sync="detailDialogVisible" width="60%" class="project-detail-dialog">
+            <el-descriptions title="基本信息" :column="3" border>
+                <el-descriptions-item label="项目名称">{{currentProject.projectName}}</el-descriptions-item>
+                <el-descriptions-item label="所在地区">
+                    <el-tag size="small">{{currentProject.region}}</el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="项目类型">
+                    <el-tag :type="getTypeTagType(currentProject.projectType)" size="small">
+                        {{currentProject.projectType}}
+                    </el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="项目状态">
+                    <el-tag :type="getStatusTagType(currentProject.status)" size="small">
+                        {{currentProject.status}}
+                    </el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="创建时间">{{currentProject.createTime || '2025-10-27'}}</el-descriptions-item>
+                <el-descriptions-item label="更新时间">{{currentProject.updateTime || '2025-10-27'}}</el-descriptions-item>
+            </el-descriptions>
+
+            <el-descriptions title="面积信息" :column="2" border style="margin-top: 20px;">
+                <el-descriptions-item label="总建筑面积">
+                    <span style="color: #409EFF; font-weight: bold;">
+                        {{currentProject.totalArea ? currentProject.totalArea.toLocaleString() : 0}} ㎡
+                    </span>
+                </el-descriptions-item>
+                <el-descriptions-item label="公区总面积">
+                    <span style="color: #67C23A; font-weight: bold;">
+                        {{currentProject.publicArea ? currentProject.publicArea.toLocaleString() : 0}} ㎡
+                    </span>
+                </el-descriptions-item>
+                <el-descriptions-item label="使用率">
+                    <span style="color: #E6A23C; font-weight: bold;">
+                        {{currentProject.totalArea && currentProject.publicArea ?
+                        ((currentProject.publicArea / currentProject.totalArea * 100).toFixed(1)) : 0}}%
+                    </span>
+                </el-descriptions-item>
+                <el-descriptions-item label="车位数量">
+                    <span style="color: #909399; font-weight: bold;">
+                        {{currentProject.parkingCount || 0}} 个
+                    </span>
+                </el-descriptions-item>
+            </el-descriptions>
+
+            <el-descriptions title="项目描述" :column="1" border style="margin-top: 20px;">
+                <el-descriptions-item label="详细描述">
+                    {{currentProject.description || '暂无描述信息'}}
+                </el-descriptions-item>
+            </el-descriptions>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="detailDialogVisible = false" size="small">关 闭</el-button>
+                <el-button type="primary" @click="editProject(currentProject)" size="small">编 辑</el-button>
+            </div>
+        </el-dialog>
+
+        <!-- 导入对话框 -->
+        <el-dialog title="批量导入项目" :visible.sync="importDialogVisible" width="650px">
+            <!-- 步骤指示器 -->
+            <div class="step-container">
+                <div class="step-item" :class="{'active': importStep === 1, 'completed': importStep > 1}">
+                    <div class="step-number">1</div>
+                    <div>下载模板</div>
+                </div>
+                <div class="step-item" :class="{'active': importStep === 2, 'completed': importStep > 2}">
+                    <div class="step-number">2</div>
+                    <div>填写数据</div>
+                </div>
+                <div class="step-item" :class="{'active': importStep === 3, 'completed': importStep > 3}">
+                    <div class="step-number">3</div>
+                    <div>上传文件</div>
+                </div>
+            </div>
+
+            <!-- 步骤1：下载模板 -->
+            <div v-show="importStep === 1" class="template-download">
+                <h4>第一步：下载导入模板</h4>
+                <p style="color: #666; margin: 10px 0;">请先下载标准模板文件，按照格式要求填写数据</p>
+                <el-button type="success" icon="el-icon-download" @click="downloadTemplate" size="small">
+                    下载Excel模板
+                </el-button>
+                <div style="margin-top: 15px; font-size: 12px; color: #999;">
+                    <p>模板说明：</p>
+                    <p>• 请勿修改模板的表头结构</p>
+                    <p>• 项目名称、所在地区、项目类型为必填项</p>
+                    <p>• 建筑面积和车位数量请填写数字</p>
+                    <p>• 状态可选：正常、暂停、完成</p>
+                </div>
+            </div>
+
+            <!-- 步骤2：上传文件 -->
+            <div v-show="importStep === 2">
+                <h4>第二步：上传填写好的文件</h4>
+                <p style="color: #666; margin: 10px 0;">支持 .xlsx, .csv 文件，大小不超过5MB</p>
+
+                <div class="upload-area" @click="triggerFileInput" @drop="handleDrop" @dragover="handleDragOver"
+                    @dragleave="handleDragLeave" :class="{'dragover': isDragOver}">
+                    <input type="file" ref="fileInput" style="display: none" accept=".xlsx,.xls,.csv"
+                        @change="handleFileChange">
+                    <div class="upload-icon">
+                        <i class="el-icon-upload"></i>
+                    </div>
+                    <p>将文件拖到此处，或 <span style="color: #409EFF;">点击上传</span></p>
+                    <p style="font-size: 12px; color: #999; margin-top: 5px;">
+                        支持 xlsx, xls, csv 格式文件
+                    </p>
+                </div>
+
+                <div v-if="selectedFile"
+                    style="margin-top: 15px; padding: 10px; background: #f5f7fa; border-radius: 4px;">
+                    <el-row :gutter="10" align="middle">
+                        <el-col :span="18">
+                            <i class="el-icon-document" style="color: #409EFF;"></i>
+                            <span style="margin-left: 5px;">{{ selectedFile.name }}</span>
+                            <span style="color: #999; margin-left: 10px;">{{ (selectedFile.size / 1024).toFixed(2) }}
+                                KB</span>
+                        </el-col>
+                        <el-col :span="6" style="text-align: right;">
+                            <el-button type="text" @click="removeFile" size="mini">移除</el-button>
+                        </el-col>
+                    </el-row>
+                </div>
+                <!-- 错误信息显示区域 -->
+                <div v-if="fileError" class="error-message">
+                    <i class="el-icon-warning"></i> {{ fileError }}
+                </div>
+                <!-- 验证中提示 -->
+                <div v-if="validating" class="validation-loading">
+                    <el-alert title="正在验证数据，请稍候..." type="info" :closable="false" show-icon>
+                    </el-alert>
+                </div>
+            </div>
+
+            <!-- 步骤3：导入结果 -->
+            <div v-show="importStep === 3" class="import-result">
+                <h4>第三步：导入结果</h4>
+                <el-alert :title="importResult.fail > 0 ? 
+                           `数据验证失败！发现 ${importResult.fail} 个错误，请修正后重新导入` : 
+                           `导入成功！成功导入 ${importResult.success} 条项目信息`"
+                    :type="importResult.fail === 0 ? 'success' : 'error'" :closable="false" style="margin: 15px 0;">
+                </el-alert>
+
+                <div v-if="importResult.fail > 0">
+                    <p style="color: #e6a23c; margin-bottom: 10px;">
+                        共发现 {{ importResult.fail }} 个错误，请下载错误报告查看详情并修正数据
+                    </p>
+                    <el-button type="warning" icon="el-icon-download" @click="downloadErrorReport" size="small">
+                        下载错误报告
+                    </el-button>
+
+                    <div style="margin-top: 15px; max-height: 300px; overflow-y: auto;">
+                        <el-table :data="importResult.errorList" border size="small" style="width: 100%">
+                            <el-table-column prop="row" label="行号" width="80" align="center"></el-table-column>
+                            <el-table-column prop="projectName" label="项目名称" min-width="120"></el-table-column>
+                            <el-table-column prop="error" label="错误信息" min-width="200"></el-table-column>
+                        </el-table>
+                    </div>
+
+                    <div style="margin-top: 15px; padding: 10px; background: #fdf6ec; border-radius: 4px;">
+                        <p style="color: #e6a23c; margin: 0; font-size: 12px;">
+                            <i class="el-icon-info"></i>
+                            提示：系统会一次性验证所有数据，只有全部数据正确才会导入。请修正所有错误后重新导入。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="handleImportDialogClose" size="small">取 消</el-button>
+                <el-button v-if="importStep > 1 && importStep < 3" @click="importStep--" size="small"
+                    :disabled="validating">
+                    上一步
+                </el-button>
+                <el-button v-if="importStep < 3" type="primary" @click="nextStep"
+                    :disabled="importStep === 2 && (!selectedFile || validating)" :loading="validating" size="small">
+                    {{ importStep === 2 ? (validating ? '验证中...' : '开始验证') : '下一步' }}
+                </el-button>
+                <el-button v-if="importStep === 3" type="primary" @click="finishImport" size="small">
+                    {{ importResult.fail > 0 ? '重新导入' : '完成' }}
+                </el-button>
+            </div>
+        </el-dialog>
+    </div>
+    </div>
+    <script>
+        var vm = new Vue({
+            el: '#app',
+            data() {
+                return {
+                    searchValue: '',
+                    regionValue: '',
+                    tableData1: [
+                        {
+                            id: 1,
+                            projectName: '深圳湾科技生态园',
+                            region: '深圳',
+                            projectType: '商业',
+                            totalArea: 150000,
+                            publicArea: 25000,
+                            parkingCount: 800,
+                            status: '正常',
+                            description: '位于深圳湾的综合性科技园区，集办公、研发、商业配套于一体，是高新技术企业的重要聚集地。',
+                            createTime: '2025-01-15',
+                            updateTime: '2025-10-20'
+                        },
+                        {
+                            id: 2,
+                            projectName: '北京国贸中心',
+                            region: '北京',
+                            projectType: '写字楼',
+                            totalArea: 500000,
+                            publicArea: 100000,
+                            parkingCount: 2000,
+                            status: '正常',
+                            description: '中央商务区核心建筑群，包含多栋甲级写字楼、商业中心和酒店，是北京的地标性建筑。',
+                            createTime: '2025-02-10',
+                            updateTime: '2025-10-25'
+                        }
+
+                    ],
+                    tableData: [],
+                    iframehide: false,
+                    currentPage: 1,
+                    pageSize: 10,
+                    dialogVisible: false,//添加/编辑对话框的显示状态
+                    deleteDialogVisible: false,//删除对话框的显示状态
+                    detailDialogVisible: false,//详情对话框的显示状态
+                    importDialogVisible: false,//导入对话框的显示状态
+                    dialogTitle: '添加项目',
+                    currentProject: {
+                        projectName: '',
+                        region: '',
+                        projectType: '',
+                        totalArea: '',
+                        publicArea: '',
+                        parkingCount: '',
+                        status: '正常',
+                        description: ''
+                    },
+                    form: {
+                        projectName: '',
+                        region: '',
+                        projectType: '',
+                        totalArea: '',
+                        publicArea: '',
+                        parkingCount: '',
+                        status: '正常',
+                        description: ''
+                    },
+                    rules: {
+                        projectName: [
+                            { required: true, message: '请输入项目名称', trigger: 'blur' }
+                        ],
+                        region: [
+                            { required: true, message: '请选择所在地区', trigger: 'change' }
+                        ],
+                        projectType: [
+                            { required: true, message: '请选择项目类型', trigger: 'change' }
+                        ],
+                        totalArea: [
+                            { required: true, message: '请输入总建筑面积', trigger: 'blur' },
+                            { type: 'number', message: '必须为数字值', trigger: 'blur', transform: value => Number(value) }
+                        ],
+                        publicArea: [
+                            { required: true, message: '请输入公区总面积', trigger: 'blur' },
+                            { type: 'number', message: '必须为数字值', trigger: 'blur', transform: value => Number(value) }
+                        ],
+                        parkingCount: [
+                            { type: 'number', message: '必须为数字值', trigger: 'blur', transform: value => Number(value) }
+                        ]
+                    },
+                    // 导入相关数据
+                    isDragOver:false,
+                    importStep: 1,
+                    selectedFile: null,
+                    fileError: '',
+                    validating: false,
+                    importResult: {
+                        success: 0,
+                        fail: 0,
+                        errorList: []
+                    }
+                }
+            },
+            mounted() {
+                this.search();
+            },
+            methods: {
+                indexMethod(index) {
+                    return (this.currentPage - 1) * this.pageSize + index + 1;
+                },
+                getTypeTagType(type) {
+                    const typeMap = {
+                        '住宅': 'success',
+                        '商业': 'warning',
+                        '写字楼': 'primary',
+                        '工业园': 'info',
+                        '其他': 'danger'
+                    };
+                    return typeMap[type] || 'info';
+                },
+                getStatusTagType(status) {
+                    const statusMap = {
+                        '正常': 'success',
+                        '暂停': 'warning',
+                        '完成': 'info'
+                    };
+                    return statusMap[status] || 'info';
+                },
+                // 搜索和筛选功能实现函数
+                search() {
+                    let filteredData = [...this.tableData1];
+
+
+                    // 如果搜索值不为空，进行项目名称筛选
+                    if (this.searchValue && this.searchValue.trim() !== '') {
+                        filteredData = filteredData.filter(item =>
+                            item.projectName.includes(this.searchValue.trim())
+                        );
+                    }
+
+                    // 如果地区值不为空，进行地区筛选
+                    if (this.regionValue && this.regionValue !== '') {
+                        filteredData = filteredData.filter(item =>
+                            item.region === this.regionValue
+                        );
+                    }
+
+                    this.tableData = filteredData;
+                    this.currentPage = 1;
+                    console.log('searchValue', this.searchValue);
+                    console.log('regionValue', this.regionValue);
+                    console.log('当前页数据：', this.tableData);
+                },
+                // 添加项目
+                addProject() {
+                    this.dialogTitle = '添加项目';
+                    this.dialogVisible = true;
+                    // this.currentProject = null;
+                },
+                // 编辑项目
+                editProject(row) {
+                    this.dialogTitle = '编辑项目';
+                    this.dialogVisible = true;
+                    this.currentProject = row;
+                    this.form = { ...row };
+                    this.detailDialogVisible = false;
+                },
+                // 查看项目
+                viewProjectDetail(row) {
+                    this.currentProject = row;
+                    this.detailDialogVisible = true;
+                },
+                // 删除项目
+                deleteProject(row) {
+                    this.currentProject = row;
+                     this.$confirm(`此操作将永久删除项目 "${row ? row.projectName : ''}"，是否继续？`, '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        const index = this.tableData.findIndex(b => b.id === row.id);
+                        if (index !== -1) {
+                            this.tableData.splice(index, 1);
+                            this.$message.success('删除成功');
+                        }
+                    }).catch(() => {
+                        // this.$message.info('已取消删除');
+                    });
+                },
+              
+                //关闭添加/编辑对话框事件处理函数
+                closeDialog() {
+                    this.dialogVisible = false;
+                    this.$refs.form.resetFields();
+                    this.form = {
+                        projectName: '',
+                        region: '',
+                        projectType: '',
+                        totalArea: '',
+                        publicArea: '',
+                        parkingCount: '',
+                        status: '正常',
+                        description: ''
+                    };
+                    // this.currentProject = null;
+                },
+                //添加或编辑表单提交事件处理函数
+                submitForm() {
+                    this.$refs.form.validate((valid) => {
+                        if (valid) {
+                            if (this.dialogTitle === '添加项目') {
+                                // 添加新项目
+                                const newProject = {
+                                    id: Date.now(),
+                                    ...this.form,
+                                    totalArea: Number(this.form.totalArea),
+                                    publicArea: Number(this.form.publicArea),
+                                    parkingCount: Number(this.form.parkingCount) || 0,
+                                    createTime: new Date().toISOString().split('T')[0],
+                                    updateTime: new Date().toISOString().split('T')[0]
+                                };
+                                this.tableData.unshift(newProject);
+                                this.$message.success('添加成功');
+                            } else {
+                                // 编辑项目
+                                const index = this.tableData.findIndex(item => item.id === this.currentProject.id);
+                                if (index !== -1) {
+                                    this.tableData.splice(index, 1, {
+                                        ...this.currentProject,
+                                        ...this.form,
+                                        totalArea: Number(this.form.totalArea),
+                                        publicArea: Number(this.form.publicArea),
+                                        parkingCount: Number(this.form.parkingCount) || 0,
+                                        updateTime: new Date().toISOString().split('T')[0]
+                                    });
+                                    this.$message.success('修改成功');
+                                }
+                            }
+                            this.closeDialog();
+                        } else {
+                            this.$message.error('请填写完整信息');
+                            return false;
+                        }
+                    });
+                },
+                handleSizeChange(val) {
+                    this.pageSize = val;
+                    this.currentPage = 1;
+                },
+                handleCurrentChange(val) {
+                    this.currentPage = val;
+                },
+                // 导出Excel文件的方法
+                exportExcel() {
+                    //因为此处有分页，每页展示10条数据，在方法调用的开始，展示所有数据，导出之后再把条数更改过来
+                    var nowPageSize = this.PageSize
+                    this.PageSize = this.tableData.length;
+                    this.iframehide = true;
+                    // console.log(this.iframehide);
+                    this.$nextTick(function () {
+                        var ws1 = XLSX.utils.table_to_book(document.querySelector('#out-table'), { raw: true });//对应要导出的表格id
+                        console.log(document.querySelector('#out-table'));
+                        console.log(ws1);
+                        /* get binary string as output */
+                        var wbOut = XLSX.write(ws1, {
+                            bookType: "xlsx",
+                            bookSST: true,
+                            type: "array"
+                        });
+                        try {
+                            saveAs(
+                                new Blob([wbOut], { type: "application/octet-stream" }),
+                                "项目信息.xlsx"
+                            );
+                        } catch (e) {
+                            if (typeof console !== "undefined") console.log(e, wbOut);
+                        }
+                        this.PageSize = nowPageSize; //表格还原
+                        this.iframehide = false;
+                        return wbOut;
+                    });
+                },
+                // 处理拖拽悬停
+                handleDragOver(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.isDragOver = true;
+                },
+
+                // 处理拖拽离开
+                handleDragLeave(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.isDragOver = false;
+                },
+
+                // 处理文件拖放
+                handleDrop(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.isDragOver = false;
+
+                    const files = e.dataTransfer.files;
+                    if (files && files.length > 0) {
+                        this.processDroppedFile(files[0]);
+                    }
+                },
+                // 导入相关方法
+                showImportDialog() {
+                    this.importDialogVisible = true;
+                    this.importStep = 1;
+                    this.selectedFile = null;
+                    this.fileError = '';
+                    this.validating = false;
+                    this.importResult = {
+                        success: 0,
+                        fail: 0,
+                        errorList: []
+                    };
+                },
+                handleImportDialogClose() {
+                    this.importDialogVisible = false;
+                    this.importStep = 1;
+                    this.selectedFile = null;
+                    this.fileError = '';
+                    this.validating = false;
+                },
+                downloadTemplate() {
+                    const templateData = [
+                        ['项目名称*', '所在地区*', '项目类型*', '总建筑面积(㎡)', '公区总面积(㎡)', '车位数量', '状态', '项目描述'],
+                        ['示例项目1', '北京', '住宅', '50000', '10000', '300', '正常', '这是一个示例项目'],
+                        ['示例项目2', '上海', '商业', '80000', '15000', '500', '暂停', '商业综合体项目'],
+                        ['*为必填项', '', '', '请输入数字', '请输入数字', '请输入数字', '正常/暂停/完成', ''],
+                        ['', '', '', '', '', '', '', '请勿修改表头，删除示例数据后填写']
+                    ];
+
+                    const ws = XLSX.utils.aoa_to_sheet(templateData);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, '项目导入模板');
+
+                    const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                    saveAs(new Blob([wbOut], { type: 'application/octet-stream' }), '项目信息导入模板.xlsx');
+
+                    this.$message.success('模板下载成功，请按照模板格式填写数据');
+                },
+                triggerFileInput() {
+                    this.$refs.fileInput.click();
+                },
+                // 公共文件验证方法
+                validateFile(file) {
+                    this.fileError = '';
+
+                    if (!file) {
+                        return false;
+                    }
+
+                    // 检查文件类型
+                    const validTypes = ['.xlsx', '.xls', '.csv'];
+                    const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+
+                    if (!validTypes.includes(fileExtension)) {
+                        this.fileError = '请上传Excel或CSV文件（支持 .xlsx, .xls, .csv 格式）';
+                        return false;
+                    }
+
+                    // 检查文件大小（5MB）
+                    if (file.size > 5 * 1024 * 1024) {
+                        this.fileError = '文件大小不能超过5MB';
+                        return false;
+                    }
+
+                    return true;
+                },
+                // 处理文件选择
+                handleFileChange(event) {
+                    const file = event.target.files[0];
+
+                    if (this.validateFile(file)) {
+                        this.selectedFile = file;
+                    } else {
+                        this.selectedFile = null;
+                        this.$refs.fileInput.value = '';
+                    }
+                },
+
+                // 处理拖放的文件
+                processDroppedFile(file) {
+                    if (this.validateFile(file)) {
+                        this.selectedFile = file;
+                        this.$message.success('文件已成功上传');
+                    } else {
+                        this.selectedFile = null;
+                    }
+                },
+                removeFile() {
+                    this.selectedFile = null;
+                    this.fileError = '';
+                    this.$refs.fileInput.value = '';
+                },
+                nextStep() {
+                    if (this.importStep === 2 && this.selectedFile) {
+                        this.validating = true;
+                        setTimeout(() => {
+                            this.processImportFile();
+                        }, 500); // 添加短暂延迟让用户看到验证状态
+                    } else {
+                        this.importStep++;
+                    }
+                },
+                processImportFile() {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                            const jsonData = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+                            // 移除表头
+                            jsonData.shift();
+
+                            // 第一步：先验证所有数据
+                            const validationResults = this.validateAllData(jsonData);
+
+                            // 第二步：如果有错误，直接显示所有错误，不导入任何数据
+                            if (validationResults.errorList.length > 0) {
+                                this.importResult = {
+                                    success: 0,
+                                    fail: validationResults.errorList.length,
+                                    errorList: validationResults.errorList
+                                };
+                            } else {
+                                // 第三步：所有数据验证通过，批量导入
+                                validationResults.successList.forEach(project => {
+                                    this.tableData.unshift(project);
+                                });
+
+                                this.importResult = {
+                                    success: validationResults.successList.length,
+                                    fail: 0,
+                                    errorList: []
+                                };
+
+                                this.$message.success(`成功导入 ${validationResults.successList.length} 条项目信息`);
+                            }
+
+                            this.importStep = 3;
+                            this.validating = false;
+
+                        } catch (error) {
+                            this.fileError = '文件解析失败：' + error.message;
+                            this.validating = false;
+                        }
+                    };
+
+                    reader.onerror = () => {
+                        this.fileError = '文件读取失败，请重试';
+                        this.validating = false;
+                    };
+
+                    reader.readAsArrayBuffer(this.selectedFile);
+                },
+
+                parseNumber(value) {
+                    if (!value && value !== 0) return 0;
+
+                    // 如果是空字符串，返回0
+                    if (value.toString().trim() === '') {
+                        return 0;
+                    }
+
+                    // 移除逗号、空格和其他非数字字符（除了小数点、负号）
+                    const cleanValue = value.toString().replace(/[^\d.-]/g, '');
+
+                    // 检查是否包含非数字字符
+                    if (cleanValue === '' || cleanValue === '-' || cleanValue === '.') {
+                        return NaN; // 返回NaN表示无效数字
+                    }
+
+                    // 转换为数字
+                    const number = Number(cleanValue);
+
+                    // 再次检查是否为有效数字
+                    if (isNaN(number)) {
+                        return NaN;
+                    }
+
+                    return number;
+                },
+
+                // 修复的批量验证方法 - 一行中可以识别多个错误
+                validateAllData(jsonData) {
+                    const successList = [];
+                    const errorList = [];
+
+                    jsonData.forEach((row, index) => {
+                        // 检查项目名称是否为空
+                        const projectName = (row[0] || '').toString().trim();
+                        const region = (row[1] || '').toString().trim();
+                        const projectType = (row[2] || '').toString().trim();
+
+                        // 如果整行都是空的，跳过
+                        const isEmptyRow = row.every(cell => !cell || cell.toString().trim() === '');
+                        if (isEmptyRow) {
+                            return; // 跳过空行
+                        }
+
+                        const rowErrors = []; // 存储这一行的所有错误
+
+                        // 验证项目名称
+                        if (!projectName) {
+                            rowErrors.push('项目名称不能为空');
+                        }
+
+                        // 验证所在地区
+                        if (!region) {
+                            rowErrors.push('所在地区不能为空');
+                        }
+
+                        // 验证项目类型
+                        if (!projectType) {
+                            rowErrors.push('项目类型不能为空');
+                        }
+
+                        // 解析数字字段
+                        const totalAreaStr = (row[3] || '').toString().trim();
+                        const publicAreaStr = (row[4] || '').toString().trim();
+                        const parkingCountStr = (row[5] || '').toString().trim();
+
+                        let totalArea = 0;
+                        let publicArea = 0;
+                        let parkingCount = 0;
+
+                        // 验证总建筑面积
+                        if (totalAreaStr) {
+                            totalArea = this.parseNumber(totalAreaStr);
+                            if (isNaN(totalArea)) {
+                                rowErrors.push('总建筑面积必须为有效数字');
+                            } else if (totalArea < 0) {
+                                rowErrors.push('总建筑面积不能为负数');
+                            }
+                        }
+
+                        // 验证公区总面积
+                        if (publicAreaStr) {
+                            publicArea = this.parseNumber(publicAreaStr);
+                            if (isNaN(publicArea)) {
+                                rowErrors.push('公区总面积必须为有效数字');
+                            } else if (publicArea < 0) {
+                                rowErrors.push('公区总面积不能为负数');
+                            }
+                        }
+
+                        // 验证车位数量
+                        if (parkingCountStr) {
+                            parkingCount = this.parseNumber(parkingCountStr);
+                            if (isNaN(parkingCount)) {
+                                rowErrors.push('车位数量必须为有效数字');
+                            } else if (parkingCount < 0) {
+                                rowErrors.push('车位数量不能为负数');
+                            } else if (!Number.isInteger(parkingCount)) {
+                                rowErrors.push('车位数量必须为整数');
+                            }
+                        }
+
+                        // 验证公区面积不能大于总建筑面积（只有在两个数字都有效时才检查）
+                        if (!isNaN(totalArea) && !isNaN(publicArea) && publicArea > totalArea) {
+                            rowErrors.push('公区面积不能大于总建筑面积');
+                        }
+
+                        // 验证状态值
+                        const validStatus = ['正常', '暂停', '完成'];
+                        const status = (row[6] || '正常').toString().trim();
+                        if (status && !validStatus.includes(status)) {
+                            rowErrors.push('状态值无效，必须是：正常、暂停、完成');
+                        }
+
+                        // 如果有错误，添加到错误列表
+                        if (rowErrors.length > 0) {
+                            // 为每个错误创建一条记录
+                            rowErrors.forEach(error => {
+                                errorList.push({
+                                    row: index + 2,
+                                    projectName: projectName || '(空)',
+                                    error: error
+                                });
+                            });
+                            return; // 跳过这一行的成功处理
+                        }
+
+                        try {
+                            // 数据验证通过，添加到成功列表
+                            const project = {
+                                id: Date.now() + index,
+                                projectName: projectName,
+                                region: region,
+                                projectType: projectType,
+                                totalArea: totalArea,
+                                publicArea: publicArea,
+                                parkingCount: parkingCount,
+                                status: status,
+                                description: (row[7] || '').toString().trim(),
+                                createTime: new Date().toISOString().split('T')[0],
+                                updateTime: new Date().toISOString().split('T')[0]
+                            };
+
+                            successList.push(project);
+
+                        } catch (error) {
+                            // 捕获其他未知错误
+                            errorList.push({
+                                row: index + 2,
+                                projectName: projectName || '(空)',
+                                error: '数据格式错误：' + error.message
+                            });
+                        }
+                    });
+
+                    return {
+                        successList: successList,
+                        errorList: errorList
+                    };
+                },
+
+                // 修改错误报告显示，支持多错误显示
+                downloadErrorReport() {
+                    if (this.importResult.errorList.length === 0) {
+                        this.$message.warning('没有错误记录');
+                        return;
+                    }
+
+                    // 按行号分组错误，便于查看
+                    const errorData = [['行号', '项目名称', '错误信息']];
+
+                    this.importResult.errorList.forEach(item => {
+                        errorData.push([item.row, item.projectName, item.error]);
+                    });
+
+                    const ws = XLSX.utils.aoa_to_sheet(errorData);
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, '错误报告');
+
+                    const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+                    saveAs(new Blob([wbOut], { type: 'application/octet-stream' }), '导入错误报告.xlsx');
+
+                    this.$message.success('错误报告下载成功');
+                },
+                finishImport() {
+                    if (this.importResult.fail > 0) {
+                        // 如果有错误，回到第二步重新上传
+                        this.importStep = 2;
+                        this.selectedFile = null;
+                        this.fileError = '';
+                        this.$refs.fileInput.value = '';
+                    } else {
+                        // 如果成功，关闭对话框
+                        this.importDialogVisible = false;
+                    }
+                }
+
+            }
+        });
+    </script>
+</body>
+
+</html>

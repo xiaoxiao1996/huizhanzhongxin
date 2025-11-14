@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/elementui.css">
+    <script src="js/vue.js"></script>
+    <script src="js/elementui.js"></script>
+    <script src="js/less.min.js"></script>
+    <script src="js/axios.min.js"></script>
+    <script src="js/axios.js"></script>
+    <link rel="stylesheet" href="css/index.css">
+    <script src="js/loginfiflter.js"></script>
+    <link rel="stylesheet" href="css/scrollbar.css">
+    <title></title>
+</head>
+
+<body>
+    <div id="app" :style="{height:screenHeight+'px'}" v-cloak>
+        <el-container :style="{height:screenHeight+'px'}">
+            <el-aside :style="{background:backgroundColor1,color:textColor1}">
+                <div class="programName">
+                    <el-link href="index.html" :underline="false" style="color: rgb(0 149 255);"
+                        v-if="!isCollapse">物业运管平台</el-link>
+                </div>
+
+                <!-- 菜单 -->
+                <el-menu class="el-menu-vertical-demo" :background-color="backgroundColor1" :text-color="textColor1"
+                    :active-text-color="activeTextColor" @select="handleSelect" @open="handleOpen" @close="handleClose"
+                    :collapse="isCollapse" unique-opened>
+                    <el-submenu v-for="(item,index) in menulist" :key="index" :index="index+1+''">
+                        <template slot="title">
+                            <i :class="item.icoValue"></i>
+                            <span slot="title">{{item.title}}</span>
+                        </template>
+                        <div v-for="(item1,a) in item.ListObj" :key="a">
+                            <el-menu-item :index="(index+1)+'-'+parseInt(a+1)" v-if="item1.ListObj.length==0">
+                                <a :href="item1.sub_title==''?'javascript:;':item1.sub_title" target="iframe"
+                                    :data="'首页'+'/'+item.title+'/'+item1.title"
+                                    @click="navigation($event)">{{item1.title}}</a>
+                            </el-menu-item>
+                            <el-submenu :index="(index+1)+'-'+parseInt(a+1)" v-else>
+                                <template slot="title">{{item1.title}}</template>
+                                <el-menu-item :index="(index+1)+'-'+parseInt(a+1)+'-'+parseInt(b+1)"
+                                    v-for="(item2,b) in item1.ListObj" :key="b">
+                                    <a :href="item2.sub_title==''?'javascript:;':item2.sub_title" target="iframe"
+                                        :data="'首页'+'/'+item.title+'/'+item1.title+'/'+item2.title"
+                                        @click="navigation($event)">{{item2.title}}</a>
+                                </el-menu-item>
+                            </el-submenu>
+                        </div>
+                    </el-submenu>
+                </el-menu>
+                <!-- <el-menu class="el-menu-vertical-demo" :background-color="backgroundColor" :text-color="textColor"
+                        :active-text-color="activeTextColor" @select="handleSelect" @open="handleOpen"
+                        @close="handleClose" :collapse="isCollapse" unique-opened>
+                        <el-submenu index="1" >
+                            <template slot="title">
+                                <i class="el-icon-message-solid"></i>
+                                <span slot="title">报警管理</span>
+                            </template>
+                            <el-submenu index="1-1">
+                                <template slot="title">实时报警</template>
+                                <el-menu-item index="1-1-1">
+                                    <a href="test.html" target="iframe">实时报警1</a>
+                                </el-menu-item>
+                            </el-submenu>
+                            <el-menu-item index="1-2">
+                                <a href="test.html" target="iframe">历史报警</a>
+                            </el-menu-item>
+                            <el-menu-item index="1-3">报警级别</el-menu-item>
+                            <el-menu-item index="1-4">报警类别</el-menu-item>
+                            <el-menu-item index="1-5">报警分析</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="2">
+                            <template slot="title">
+                                <i class="el-icon-s-comment"></i>
+                                <span slot="title">警情管理</span>
+                            </template>
+                            <el-menu-item index="2-1">警情汇总</el-menu-item>
+                            <el-menu-item index="2-2">实时警情</el-menu-item>
+                            <el-menu-item index="2-3">历史警情</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="3">
+                            <template slot="title">
+                                <i class="el-icon-box"></i>
+                                <span slot="title">后勤服务</span>
+                            </template>
+                            <el-menu-item index="3-1">设备台账</el-menu-item>
+                            <el-menu-item index="3-2">维修报修</el-menu-item>
+                            <el-menu-item index="3-3">物资仓库</el-menu-item>
+                            <el-menu-item index="3-4">设备巡检</el-menu-item>
+                            <el-menu-item index="3-5">运送管理</el-menu-item>
+                            <el-menu-item index="3-6">排班管理</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="4">
+                            <template slot="title">
+                                <i class="el-icon-position"></i>
+                                <span slot="title">运维指标</span>
+                            </template>
+                            <el-menu-item index="4-1">系统指标</el-menu-item>
+                            <el-menu-item index="4-2">运维指标</el-menu-item>
+                            <el-menu-item index="4-3">专家策略库</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="5">
+                            <template slot="title">
+                                <i class="el-icon-s-tools"></i>
+                                <span slot="title">配置管理</span>
+                            </template>
+                            <el-menu-item index="5-1">系统管理</el-menu-item>
+                            <el-menu-item index="5-2">设备管理</el-menu-item>
+                            <el-menu-item index="5-3">视频管理</el-menu-item>
+                            <el-menu-item index="5-4">警情预案</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="6">
+                            <template slot="title">
+                                <i class="el-icon-document"></i>
+                                <span slot="title">报表管理</span>
+                            </template>
+                            <el-menu-item index="6-1">运行记录</el-menu-item>
+                        </el-submenu>
+                        <el-submenu index="7">
+                            <template slot="title">
+                                <i class="el-icon-notebook-1"></i>
+                                <span slot="title">日志管理</span>
+                            </template>
+                            <el-menu-item index="7-1">操作日志</el-menu-item>
+                            <el-menu-item index="7-2">报警日志</el-menu-item>
+                            <el-menu-item index="7-3">联动日志</el-menu-item>
+                        </el-submenu>
+                    </el-menu> -->
+            </el-aside>
+            <el-container>
+                <el-header :style="{background:backgroundColor,color:textColor}">
+
+                    <i :class="isCollapse?'el-icon-s-unfold':'el-icon-s-fold'"
+                        style="font-size: 26px;cursor:pointer;vertical-align: middle;" @click="isOpen"></i>
+                    <div class="right">
+                        <span>{{nowTime}}</span>
+                        <!-- <el-badge :value="num" class="item">
+                        <el-button class="share-button" icon="el-icon-bell"   size="small"></el-button>
+                      </el-badge> -->
+                        <el-dropdown @command="handleCommand" style="font-size: 17px;padding: 0 10px;">
+                            <span class="el-dropdown-link" :style="{color:textColor}">
+                                {{username}}<i class="el-icon-arrow-down el-icon--right"></i>
+                            </span>
+                            <el-dropdown-menu slot="dropdown">
+                                <el-dropdown-item command="0">修改密码</el-dropdown-item>
+                                <el-dropdown-item command="1">切换账号</el-dropdown-item>
+                                <el-dropdown-item command="1">退出</el-dropdown-item>
+                            </el-dropdown-menu>
+                        </el-dropdown>
+                        <el-dropdown @command="handleCommand1">
+                            <span class="el-dropdown-link el-dropdown-link1" :style="{color:textColor}">
+                                <i class="el-icon-bell"></i>
+                            </span>
+                            <el-dropdown-menu slot="dropdown">
+                                <el-dropdown-item command="0">当前报警数量：{{num}}</el-dropdown-item>
+                        </el-dropdown>
+                        <sup class="el-badge__content el-badge__content--undefined is-fixed">0</sup>
+                    </div>
+                </el-header>
+                <el-main>
+                    <!-- <el-breadcrumb separator-class="el-icon-arrow-right" v-if="navhide">
+                        <div>
+                            <el-breadcrumb-item v-for="(item,index) in nav_menu" :key="index">
+                                <a href="main.html" target="iframe" v-if="item=='首页'" @click="navfn">{{item}}</a>
+                                <span v-else>{{item}}</span>
+                            </el-breadcrumb-item>
+                        </div>
+                    </el-breadcrumb> -->
+                    <iframe :src="iframeurl" frameborder="0" name="iframe" :class="navhide?'iframe':'iframe1'"></iframe>
+                </el-main>
+            </el-container>
+        </el-container>
+        <!-- 修改密码 -->
+        <el-dialog title="修改密码" :visible.sync="upwdhide" width="35%" top="10vh" @close='closeDialog'>
+            <el-form :model="ruleForm" :rules="rules" ref="ruleForm" label-width="100px" class="demo-ruleForm">
+                <el-form-item label="旧密码" prop="oldPwd">
+                    <el-input v-model="ruleForm.oldPwd" size="small" placeholder="请输入旧密码" show-password></el-input>
+                </el-form-item>
+                <el-form-item label="新密码" prop="newPwd">
+                    <el-input v-model="ruleForm.newPwd" size="small" placeholder="请输入新密码" show-password></el-input>
+                </el-form-item>
+            </el-form>
+            <div slot="footer" class="dialog-footer">
+                <el-button size="small" @click='closeDialog'>取 消</el-button>
+                <el-button type="primary" size="small" @click="submitForm('ruleForm')">确 定</el-button>
+            </div>
+        </el-dialog>
+    </div>
+    <script>
+        var vm = new Vue({
+            el: "#app",
+            data: {
+                screenWidth: document.documentElement.clientWidth,
+                screenHeight: document.documentElement.clientHeight,
+                isCollapse: false,
+                backgroundColor: "#20232B",//背景颜色
+                textColor: "#fff",//字体颜色
+                backgroundColor1: "#383E4A",//背景颜色
+                textColor1: "#fff",//字体颜色
+                activeTextColor: "#0096ff",//选中颜色
+                nowTime: "",//时间
+                num: 0,
+                iframeurl: "main.html",
+                username: sessionStorage.getItem("logininfo"),//用户名
+                caidan: JSON.parse(sessionStorage.getItem("menuInfo")),
+                userId: sessionStorage.getItem("loginID"),
+                menulist: [],
+                nav_menu: [],
+                navhide: false,
+                upwdhide: false, //修改密码弹窗
+                ruleForm: {
+                    oldPwd: '',
+                    newPwd: ''
+                },
+                rules: {
+                    oldPwd: [
+                        { required: true, message: '请输入旧密码', trigger: 'blur' },
+                        { message: '请输入6-12个字符（字母,数字,特殊符号）', trigger: 'blur', pattern: /^[a-zA-Z0-9_-`~!@#$%^&*()_\-+=<>?:"{}|,.\/;'\\[\]·~！@#￥%……&*（）——\-+={}|《》？：“”【】、；‘'，。、]{6,12}$/ }
+                    ],
+                    newPwd: [
+                        { required: true, message: '请输入新密码', trigger: 'blur' },
+                        // { message: '请输入6-12个字符（字母,数字,特殊符号）', trigger: 'blur', pattern: /^[a-zA-Z0-9_-`~!@#$%^&*()_\-+=<>?:"{}|,.\/;'\\[\]·~！@#￥%……&*（）——\-+={}|《》？：“”【】、；‘'，。、]{6,12}$/ }
+                    ]
+                },
+            },
+            created() {
+
+            },
+            mounted() {
+                const that = this;
+                window.onresize = function () {
+                    return (function () {
+                        that.screenWidth = document.documentElement.clientWidth;
+                        that.screenHeight = document.documentElement.clientHeight;
+                        console.log(vm.screenHeight);
+                    })()
+                }
+                //时间转换
+                this.timer = setInterval(() => {
+                    let date = new Date();
+                    // console.log(date);
+                    let year = date.getFullYear();
+                    /* 在日期格式中，月份是从0开始的，因此要加0
+                     * 使用三元表达式在小于10的前面加0，以达到格式统一  如 09:11:05
+                     * */
+                    let month = date.getMonth() + 1 < 10 ? "0" + (date.getMonth() + 1) : date.getMonth() + 1;
+                    let day = date.getDate() < 10 ? "0" + date.getDate() : date.getDate();
+                    let hours = date.getHours() < 10 ? "0" + date.getHours() : date.getHours();
+                    let minutes = date.getMinutes() < 10 ? "0" + date.getMinutes() : date.getMinutes();
+                    let seconds = date.getSeconds() < 10 ? "0" + date.getSeconds() : date.getSeconds();
+                    // 拼接
+                    this.nowTime = "";
+                    this.nowTime = year + "-" + month + "-" + day + " " + hours + ":" + minutes + ":" + seconds;
+                    // console.log(this.nowTime);
+                }, 1000)
+                this.menufn();
+
+            },
+            methods: {
+                handleOpen(key, keyPath) {
+                    console.log(key, keyPath);
+                },
+                handleClose(key, keyPath) {
+                    console.log(key, keyPath);
+                },
+                isOpen() {
+                    vm.isCollapse = !vm.isCollapse;
+                },
+                handleCommand(command) {
+                    if (command == 0) { //修改密码
+                        this.upwdhide = true;
+                    } else {  //切换账号 退出
+                        sessionStorage.clear();
+                        window.location.replace("login.html");
+                    }
+                    // this.$message('click on item ' + command);
+                },
+                handleCommand1(command) {
+                    this.$message('click on item ' + command);
+                },
+                handleSelect(key, keyPath) {
+                    console.log(key, keyPath);
+                },
+                // 
+                closeDialog() {
+                    this.$nextTick(() => { // 表单数据置空 并且移除校验
+                        this.ruleForm = {
+                            oldPwd: '',
+                            newPwd: ''
+                        },
+                            this.$refs['ruleForm'].resetFields();
+                        this.upwdhide = false;
+                    })
+                },
+                // 修改密码
+                submitForm(formName) {
+                    this.$refs[formName].validate((valid) => {
+                        if (valid) {
+                            axios({
+                                method: 'post',
+                                url: nowip + '/PowerManagerService.ashx?action=UserUpdatePassword',
+                                data: {
+                                    oldPwd: vm.ruleForm.oldPwd,
+                                    newPwd: vm.ruleForm.newPwd,
+                                    userID: login_ID,
+                                    userName: loginmessage
+                                },
+                                transformRequest: [function (data) {
+                                    let ret = ''
+                                    for (let it in data) {
+                                        // 如果要发送中文 编码 
+                                        ret += encodeURIComponent(it) + '=' + encodeURIComponent(data[it]) + '&'
+                                    }
+                                    return ret
+                                }],
+                                headers: {
+                                    'Content-Type': 'application/x-www-form-urlencoded'
+                                }
+                            }).then(function (resp) {
+                                var result = resp.data;
+                                console.log(result);
+                                if (result != null && result != "") {
+                                    // console.log(111);
+                                    // this.$refs['ruleForm'].resetFields();
+                                    // vm.ishide = false;
+                                    vm.closeDialog();
+                                    vm.$message({
+                                        message: result.Message,
+                                        type: 'success'
+                                    });
+                                    if (result.Message.indexOf("成功") != -1) {
+                                        setTimeout(function () {
+                                            sessionStorage.clear();
+                                            window.location.replace("../login.html");
+                                        }, 2000)
+                                    }
+                                    vm.search();
+                                }
+                            }).catch(resp => {
+                                console.log("接口报错");
+                            })
+                        } else {
+                            //console.log('error submit!!');
+                            return false;
+                        }
+                    });
+                },
+
+                // 获取左侧菜单
+                // menufn() {
+                //     var menushuju = this.caidan;
+                //     if (menushuju != null && menushuju.length != undefined && menushuju.length > 0) {
+                //         axios({
+                //             method: 'get',
+                //             url: nowip + '/PowerManagerService.ashx?action=ReadRoleMenuByUserGroupID&parentId=' + menushuju[0].ID + "&userId=" + this.userId
+                //         }).then(function (resp) {
+                //             // console.log(resp.data);
+                //             var result = resp.data;
+                //             if (result.ListObj.length != undefined && result.ListObj.length > 0) {
+                //                 vm.menulist = result.ListObj;
+                //             }
+                //             console.log(vm.menulist);
+                //         }).catch(resp => {
+                //             console.log("接口报错");
+                //         });
+                //     }
+                //     var data={}
+                //     var menudata=axiosGet("json/menu.json",data);
+                //     console.log(menudata);
+
+                // },
+                async menufn() {
+                    try {
+                        var data = {}
+                        var result = await axiosGet("json/menu.json", data);
+                        console.log(result);
+                        if (result.ListObj.length != undefined && result.ListObj.length > 0) {
+                            vm.menulist = result.ListObj;
+                        }
+                    } catch (error) {
+                        console.error("获取菜单数据失败:", error);
+                    }
+                },
+                // 导航菜单
+                navigation: function (e) {
+                    console.log(e);
+                    var nav = e.target.attributes.data.value;
+                    this.nav_menu = nav.split("/");
+                    console.log(nav);
+                    this.navhide = true;
+                },
+                // 首页切换显示
+                navfn: function () {
+                    this.navhide = false;
+                }
+            }
+        })
+    </script>
+</body>
+
+</html>

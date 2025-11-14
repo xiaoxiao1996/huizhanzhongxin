@@ -1,0 +1,67 @@
+body,
+#app {
+  margin: 0;
+  padding: 0;
+}
+[v-cloak] {
+  display: none;
+}
+#app {
+  width: 100%;
+  background-image: url("../images/555.jpg");
+  background-size: 100% 107%;
+  background-repeat: no-repeat;
+}
+#app .login {
+  width: 23%;
+  height: 400px;
+  background-image: url("../images/logink.png");
+  background-size: 100% 100%;
+  position: absolute;
+  right: 8.5%;
+  top: calc(50% - 200px);
+  color: #fff;
+  box-shadow: 0px -5px 10px rgba(0, 0, 0, 0.33);
+}
+#app .login .login1 {
+  width: 75%;
+  margin: 0 auto;
+}
+#app .login .login1 p {
+  color: #e8e2e2;
+  font-size: 26px;
+  letter-spacing: 5px;
+  text-align: center;
+  margin-top: 15%;
+  margin-bottom: 11%;
+}
+#app .login .login1 .el-input {
+  margin-bottom: 11%;
+}
+#app .login .login1 .el-input__inner {
+  background: none;
+  color: #fff;
+}
+#app .login .login1 button {
+  width: 100%;
+}
+.yzm{
+ background-color: #0a0e33;
+    display: inline-block;
+    width: 28%;
+    height: 44px;
+    color: #f9f6f6;
+    font-size: 23px;
+    text-align: center;
+    letter-spacing: 4px;
+    cursor: pointer;
+}
+/* 光标问题 */
+.gb{
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  outline: none;
+  caret-color: transparent;
+}

@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>楼栋信息</title>
+    <link rel="stylesheet" href="../../css/elementui.css">
+    <link rel="stylesheet" href="../../css/table.css">
+    <script src="../../js/vue.js"></script>
+    <script src="../../js/elementui.js"></script>
+    <script src="../../js/less.min.js"></script>
+    <script src="../../js/FileSaver.js"></script>
+    <script src="../../js/xlsx.js"></script>
+    <script src="../../js/axios.min.js"></script>
+    <script src="../../js/loginfiflter.js"></script>
+    <link rel="stylesheet" href="../../css/scrollbar.css">
+    <style>
+        .table-actions {
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .building-card {
+            border: 1px solid #ebeef5;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #fff;
+            transition: all 0.3s;
+        }
+
+        .building-card:hover {
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .building-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #ebeef5;
+        }
+
+        .building-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #303133;
+        }
+
+        .building-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+        }
+
+        .info-label {
+            color: #909399;
+            margin-right: 5px;
+            font-size: 14px;
+        }
+
+        .info-value {
+            color: #606266;
+            font-size: 14px;
+        }
+
+        .floor-section {
+            margin-top: 15px;
+        }
+
+        .floor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .floor-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+        }
+
+        .floor-item {
+            background: #f0f9ff;
+            border: 1px solid #bae7ff;
+            border-radius: 4px;
+            padding: 8px 10px;
+            text-align: center;
+            font-size: 14px;
+            color: #1890ff;
+        }
+
+        .public-area-section {
+            margin-top: 20px;
+        }
+
+        .area-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .area-card {
+            border: 1px solid #ebeef5;
+            border-radius: 4px;
+            padding: 15px;
+            background: #fff;
+        }
+
+        .area-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .area-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #303133;
+        }
+
+        .area-info {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+
+
+        .error-message {
+            color: #f56c6c;
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .validation-loading {
+            margin-top: 15px;
+        }
+
+        .batch-floor-preview {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ebeef5;
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        .floor-preview-item {
+            padding: 5px;
+            border-bottom: 1px solid #ebeef5;
+        }
+
+        .floor-preview-item:last-child {
+            border-bottom: none;
+        }
+
+        .tab-container {
+            margin-top: 20px;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #909399;
+            padding: 40px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app" v-cloak>
+        <div class="search">
+            <span class="text">楼栋名称：</span>
+            <el-input v-model="searchForm.name" placeholder="请输入楼栋名称" size="small" style="width: 200px;" clearable
+                class="searchinput"></el-input>
+            <span class="text">楼栋类型：</span>
+            <el-select v-model="searchForm.type" placeholder="请选择楼栋类型" size="small" style="width: 150px;" clearable
+                class="searchinput">
+                <el-option label="住宅" value="住宅"></el-option>
+                <el-option label="商业" value="商业"></el-option>
+                <el-option label="写字楼" value="写字楼"></el-option>
+                <el-option label="工业园" value="工业园"></el-option>
+                <el-option label="其他" value="其他"></el-option>
+            </el-select>
+            <span class="text">所在区域：</span>
+            <el-select v-model="searchForm.area" placeholder="请选择所在区域" size="small" style="width: 150px;" clearable
+                class="searchinput">
+                <el-option label="A区" value="A区"></el-option>
+                <el-option label="B区" value="B区"></el-option>
+                <el-option label="C区" value="C区"></el-option>
+                <el-option label="D区" value="D区"></el-option>
+            </el-select>
+            <el-button type="primary" icon="el-icon-search" size="small" @click="search">搜索</el-button>
+            <el-button type="primary" @click="exportExcel" icon="el-icon-download" size="small"
+                style="float:right">导出</el-button>
+            <el-tabs v-model="activeTab" class="tab-container">
+                <el-tab-pane label="楼栋管理" name="tableData">
+                    <div class="table-actions">
+                        <div>
+                            <el-radio-group v-model="viewMode" size="small">
+                                <el-radio-button label="card">卡片视图</el-radio-button>
+                                <el-radio-button label="table">表格视图</el-radio-button>
+                            </el-radio-group>
+                        </div>
+                        <div>
+                            <el-button type="primary" @click="addBuilding" size="small" icon="el-icon-plus"
+                                style="float:right">新增楼栋</el-button>
+                        </div>
+                    </div>
+
+                    <!-- 卡片视图 -->
+                    <div v-if="viewMode === 'card'">
+                        <div v-if="tableData.length === 0" class="no-data">
+                            <el-empty description="暂无楼栋数据"></el-empty>
+                        </div>
+                        <div v-else>
+                            <div class="building-card" v-for="building in tableData" :key="building.id">
+                                <div class="building-header">
+                                    <div class="building-title">{{ building.name }} ({{ building.code }})</div>
+                                    <div>
+                                        <el-button type="text" @click="viewBuilding(building)"
+                                            icon="el-icon-view">查看</el-button>
+                                        <el-button type="text" @click="editBuilding(building)"
+                                            icon="el-icon-edit">编辑</el-button>
+                                        <el-button type="text" @click="deleteBuilding(building)" icon="el-icon-delete"
+                                            style="color: #f56c6c;">删除</el-button>
+                                    </div>
+                                </div>
+                                <div class="building-info">
+                                    <div class="info-item">
+                                        <span class="info-label">楼栋类型：</span>
+                                        <span class="info-value">{{ building.type }}</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="info-label">所在区域：</span>
+                                        <span class="info-value">{{ building.area }}</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="info-label">楼层数量：</span>
+                                        <span class="info-value">{{ building.floorCount }}</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="info-label">建筑面积：</span>
+                                        <span class="info-value">{{ building.totalArea }} ㎡</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <span class="info-label">使用状态：</span>
+                                        <el-tag
+                                            :type="building.status === '正常' ? 'success' : building.status === '暂停' ? 'warning' : 'info'"
+                                            size="small">{{ building.status }}</el-tag>
+                                    </div>
+                                </div>
+                                <div class="floor-section">
+                                    <div class="floor-header">
+                                        <span>楼层信息</span>
+                                        <el-button type="text" @click="manageFloors(building)"
+                                            icon="el-icon-setting">管理楼层</el-button>
+                                    </div>
+                                    <div class="floor-list">
+                                        <div class="floor-item" v-for="floor in building.floors" :key="floor">
+                                            {{ floor }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 表格视图 -->
+                    <div v-if="viewMode === 'table'">
+                        <el-table :data="tableData.slice((currentPage-1)*pageSize, currentPage*pageSize)" stripe
+                            id="out-table" :header-cell-style="{background: '#f5f7fa', color: '#606266'}" size="medium"
+                            style="width: 100%" id="out-table">
+                            <template slot="empty">
+                                <el-empty :image-size="60" description="暂无数据"></el-empty>
+                            </template>
+                            <el-table-column label="编号" type="index" :index="indexMethod" width="80"
+                                align="center"></el-table-column>
+                            <el-table-column prop="name" label="楼栋名称" min-width="150"></el-table-column>
+                            <el-table-column prop="code" label="楼栋编号" width="120" align="center"></el-table-column>
+                            <el-table-column prop="type" label="楼栋类型" width="100" align="center"></el-table-column>
+                            <el-table-column prop="area" label="所在区域" width="100" align="center"></el-table-column>
+                            <el-table-column prop="floorCount" label="楼层数量" width="100"
+                                align="center"></el-table-column>
+                            <el-table-column prop="totalArea" label="建筑面积(㎡)" width="120"
+                                align="center"></el-table-column>
+                            <el-table-column prop="status" label="使用状态" width="100" align="center">
+                                <template slot-scope="scope">
+                                    <el-tag
+                                        :type="scope.row.status === '正常' ? 'success' : scope.row.status === '暂停' ? 'warning' : 'info'"
+                                        size="small">{{ scope.row.status }}</el-tag>
+                                </template>
+                            </el-table-column>
+                            <el-table-column label="操作" width="200" align="center" v-if="!iframehide">
+                                <template slot-scope="scope">
+                                    <el-button-group>
+                                        <el-tooltip class="item" effect="dark" content="查看" placement="top">
+                                            <el-button type="primary" icon="el-icon-view" size="mini"
+                                                @click="viewBuilding(scope.row)"></el-button>
+                                        </el-tooltip>
+                                        <el-tooltip class="item" effect="dark" content="编辑" placement="top">
+                                            <el-button type="primary" icon="el-icon-edit" size="mini"
+                                                @click="editBuilding(scope.row)"></el-button>
+                                        </el-tooltip>
+                                        <el-tooltip class="item" effect="dark" content="删除" placement="top">
+                                            <el-button type="primary" icon="el-icon-delete" size="mini"
+                                                @click="deleteBuilding(scope.row)"></el-button>
+                                        </el-tooltip>
+                                        <el-tooltip class="item" effect="dark" content="管理楼层" placement="top">
+                                            <el-button type="primary" icon="el-icon-setting" size="mini"
+                                                @click="manageFloors(scope.row)"></el-button>
+                                        </el-tooltip>
+                                    </el-button-group>
+                                </template>
+                            </el-table-column>
+                        </el-table>
+                        <el-pagination @size-change="handleSizeChange" @current-change="handleCurrentChange"
+                            :current-page="currentPage" :page-sizes="[5, 10, 20, 50]" :page-size="pageSize"
+                            layout="total, sizes, prev, pager, next, jumper" :total="tableData.length"
+                            style="margin-top: 15px; text-align: right;">
+                        </el-pagination>
+                    </div>
+
+
+                </el-tab-pane>
+
+                <el-tab-pane label="公共区域" name="areas">
+                    <div class="table-actions">
+                        <el-button type="primary" @click="addPublicArea" size="small"
+                            icon="el-icon-plus">新增公共区域</el-button>
+                    </div>
+
+                    <div v-if="publicAreas.length === 0" class="no-data">
+                        <el-empty description="暂无公共区域数据"></el-empty>
+                    </div>
+                    <div v-else class="area-list">
+                        <div class="area-card" v-for="area in publicAreas" :key="area.id">
+                            <div class="area-header">
+                                <div class="area-title">{{ area.name }}</div>
+                                <div>
+                                    <el-button type="text" @click="editPublicArea(area)"
+                                        icon="el-icon-edit">编辑</el-button>
+                                    <el-button type="text" @click="deletePublicArea(area)" icon="el-icon-delete"
+                                        style="color: #f56c6c;">删除</el-button>
+                                </div>
+                            </div>
+                            <div class="area-info">
+                                <div class="info-item">
+                                    <span class="info-label">区域类型：</span>
+                                    <span class="info-value">{{ area.type }}</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">所在位置：</span>
+                                    <span class="info-value">{{ area.location }}</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">区域面积：</span>
+                                    <span class="info-value">{{ area.area }} ㎡</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">使用状态：</span>
+                                    <el-tag
+                                        :type="area.status === '正常' ? 'success' : area.status === '暂停' ? 'warning' : 'info'"
+                                        size="small">{{ area.status }}</el-tag>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">描述：</span>
+                                    <span class="info-value">{{ area.description || '无' }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </el-tab-pane>
+            </el-tabs>
+        </div>
+
+        <!-- 楼栋信息对话框 -->
+        <el-dialog :title="buildingDialogTitle" :visible.sync="buildingDialogVisible" width="600px">
+            <el-form :model="buildingForm" :rules="buildingRules" ref="buildingForm" label-width="100px">
+                <el-form-item label="楼栋名称" prop="name">
+                    <el-input v-model="buildingForm.name" placeholder="请输入楼栋名称" size="small"> </el-input>
+                </el-form-item>
+                <el-form-item label="楼栋编号" prop="code">
+                    <el-input v-model="buildingForm.code" placeholder="请输入楼栋编号" size="small"></el-input>
+                </el-form-item>
+                <el-row :gutter="20">
+                    <el-col :span="12">
+                        <el-form-item label="楼栋类型" prop="type">
+                            <el-select v-model="buildingForm.type" placeholder="请选择楼栋类型" style="width: 100%"
+                                size="small">
+                                <el-option label="住宅" value="住宅"></el-option>
+                                <el-option label="商业" value="商业"></el-option>
+                                <el-option label="写字楼" value="写字楼"></el-option>
+                                <el-option label="工业园" value="工业园"></el-option>
+                                <el-option label="其他" value="其他"></el-option>
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="所在区域" prop="area">
+                            <el-select v-model="buildingForm.area" placeholder="请选择所在区域" style="width: 100%"
+                                size="small">
+                                <el-option label="A区" value="A区"></el-option>
+                                <el-option label="B区" value="B区"></el-option>
+                                <el-option label="C区" value="C区"></el-option>
+                                <el-option label="D区" value="D区"></el-option>
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-row :gutter="20">
+                    <el-col :span="12">
+                        <el-form-item label="楼层数量" prop="floorCount">
+                            <el-input-number v-model="buildingForm.floorCount" :min="1" :max="100" style="width: 100%"
+                                size="small"></el-input-number>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="建筑面积" prop="totalArea">
+                            <el-input v-model="buildingForm.totalArea" type="number" placeholder="请输入建筑面积" size="small">
+                                <template slot="append">㎡</template>
+                            </el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-form-item label="使用状态" prop="status">
+                    <el-radio-group v-model="buildingForm.status" size="small">
+                        <el-radio label="正常">正常</el-radio>
+                        <el-radio label="暂停">暂停</el-radio>
+                        <el-radio label="完成">完成</el-radio>
+                    </el-radio-group>
+                </el-form-item>
+                <el-form-item label="楼栋描述">
+                    <el-input v-model="buildingForm.description" type="textarea" :rows="3" placeholder="请输入楼栋描述"
+                        size="small"></el-input>
+                </el-form-item>
+            </el-form>
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="buildingDialogVisible = false" size="small">取 消</el-button>
+                <el-button type="primary" @click="saveBuilding" size="small">确 定</el-button>
+            </div>
+        </el-dialog>
+
+        <!-- 公共区域对话框 -->
+        <el-dialog :title="areaDialogTitle" :visible.sync="areaDialogVisible" width="600px">
+            <el-form :model="areaForm" :rules="areaRules" ref="areaForm" label-width="100px">
+                <el-form-item label="区域名称" prop="name">
+                    <el-input v-model="areaForm.name" placeholder="请输入区域名称" size="small"></el-input>
+                </el-form-item>
+                <el-form-item label="区域类型" prop="type">
+                    <el-select v-model="areaForm.type" placeholder="请选择区域类型" style="width: 100%" size="small">
+                        <el-option label="花园" value="花园"></el-option>
+                        <el-option label="停车场" value="停车场"></el-option>
+                        <el-option label="健身房" value="健身房"></el-option>
+                        <el-option label="游泳池" value="游泳池"></el-option>
+                        <el-option label="会议室" value="会议室"></el-option>
+                        <el-option label="其他" value="其他"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="所在位置" prop="location">
+                    <el-input v-model="areaForm.location" placeholder="请输入所在位置" size="small"></el-input>
+                </el-form-item>
+                <el-form-item label="区域面积" prop="area">
+                    <el-input v-model="areaForm.area" type="number" placeholder="请输入区域面积" size="small">
+                        <template slot="append">㎡</template>
+                    </el-input>
+                </el-form-item>
+                <el-form-item label="使用状态" prop="status">
+                    <el-radio-group v-model="areaForm.status" size="small">
+                        <el-radio label="正常">正常</el-radio>
+                        <el-radio label="暂停">暂停</el-radio>
+                        <el-radio label="完成">完成</el-radio>
+                    </el-radio-group>
+                </el-form-item>
+                <el-form-item label="区域描述">
+                    <el-input v-model="areaForm.description" type="textarea" :rows="3" placeholder="请输入区域描述"
+                        size="small"></el-input>
+                </el-form-item>
+            </el-form>
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="areaDialogVisible = false" size="small">取 消</el-button>
+                <el-button type="primary" @click="savePublicArea" size="small">确 定</el-button>
+            </div>
+        </el-dialog>
+
+        <!-- 楼层管理对话框 -->
+        <el-dialog :title="floorDialogTitle" :visible.sync="floorDialogVisible" width="700px">
+            <div style="margin-bottom: 15px;">
+                <el-button type="primary" @click="showBatchCreateDialog" size="small"
+                    icon="el-icon-plus">批量新建楼层</el-button>
+                <el-button type="primary" @click="addSingleFloor" size="small" icon="el-icon-plus">单个添加楼层</el-button>
+            </div>
+
+            <el-table :data="currentBuildingFloors" border style="width: 100%">
+                <el-table-column type="index" label="序号" width="60" align="center"></el-table-column>
+                <el-table-column prop="name" label="楼层名称"></el-table-column>
+                <el-table-column prop="area" label="楼层面积(㎡)" align="center"></el-table-column>
+                <el-table-column prop="usage" label="用途" align="center"></el-table-column>
+                <el-table-column prop="status" label="状态" align="center">
+                    <template slot-scope="scope">
+                        <el-tag :type="scope.row.status === '正常' ? 'success' : 'info'" size="small">{{ scope.row.status
+                            }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" align="center" width="150">
+                    <template slot-scope="scope">
+                        <el-button type="text" @click="editFloor(scope.row)" icon="el-icon-edit">编辑</el-button>
+                        <el-button type="text" @click="deleteFloor(scope.row)" icon="el-icon-delete"
+                            style="color: #f56c6c;">删除</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="floorDialogVisible = false" size="small">关 闭</el-button>
+            </div>
+        </el-dialog>
+
+        <!-- 批量新建楼层对话框 -->
+        <el-dialog title="批量新建楼层" :visible.sync="batchFloorDialogVisible" width="500px">
+            <el-form :model="batchFloorForm" label-width="100px">
+                <el-form-item label="楼栋">
+                    <el-input v-model="currentBuilding.name" disabled size="small"></el-input>
+                </el-form-item>
+                <el-form-item label="楼层前缀">
+                    <el-input v-model="batchFloorForm.name" placeholder="例如：F" size="small"></el-input>
+                </el-form-item>
+                <el-row :gutter="20">
+                    <el-col :span="12">
+                        <el-form-item label="起始楼层">
+                            <el-input-number v-model="batchFloorForm.startFloor" :min="1" :max="100" style="width: 100%"
+                                size="small"></el-input-number>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="12">
+                        <el-form-item label="结束楼层">
+                            <el-input-number v-model="batchFloorForm.endFloor" :min="1" :max="100" style="width: 100%"
+                                size="small"></el-input-number>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-form-item label="每层面积">
+                    <el-input v-model="batchFloorForm.area" type="number" placeholder="请输入每层面积" size="small">
+                        <template slot="append">㎡</template>
+                    </el-input>
+                </el-form-item>
+                <el-form-item label="楼层用途">
+                    <el-input v-model="batchFloorForm.usage" placeholder="例如：办公、商业、住宅" size="small"></el-input>
+                </el-form-item>
+            </el-form>
+
+            <div class="batch-floor-preview" v-if="batchFloorPreview.length > 0">
+                <div v-for="floor in batchFloorPreview" :key="floor" class="floor-preview-item">
+                    {{ floor }}
+                </div>
+            </div>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="batchFloorDialogVisible = false" size="small">取 消</el-button>
+                <el-button type="primary" @click="saveBatchFloors" size="small">确 定</el-button>
+            </div>
+        </el-dialog>
+        <!-- 单个添加楼层 -->
+        <el-dialog :title="singleFloorDialogTitle" :visible.sync="singleFloorDialogVisible" width="500px">
+            <el-form :model="singleFloorForm" label-width="100px">
+                <el-form-item label="楼栋">
+                    <el-input v-model="currentBuilding.name" disabled size="small"></el-input>
+                </el-form-item>
+                <el-form-item label="楼层名称">
+                    <el-input v-model="singleFloorForm.name" placeholder="请输入楼层名称" size="small"></el-input>
+                </el-form-item>
+
+                <el-form-item label="楼层面积">
+                    <el-input v-model="singleFloorForm.area" type="number" placeholder="请输入楼层面积" size="small">
+                        <template slot="append">㎡</template>
+                    </el-input>
+                </el-form-item>
+                <el-form-item label="楼层用途">
+                    <el-input v-model="singleFloorForm.usage" placeholder="例如：办公、商业、住宅" size="small"></el-input>
+                </el-form-item>
+            </el-form>
+
+            <div slot="footer" class="dialog-footer">
+                <el-button @click="singleFloorDialogVisible = false" size="small">取 消</el-button>
+                <el-button type="primary" @click="saveSingleFloors" size="small">确 定</el-button>
+            </div>
+        </el-dialog>
+    </div>
+
+    <script>
+        var vm = new Vue({
+            el: '#app',
+            data() {
+                return {
+                    // 搜索表单
+                    searchForm: {
+                        name: '',
+                        type: '',
+                        area: ''
+                    },
+                    // 视图模式
+                    viewMode: 'card',
+                    // 当前激活的标签页
+                    activeTab: 'tableData',
+                    iframehide: false,
+
+                    // 分页
+                    currentPage: 1,
+                    pageSize: 10,
+                    // 楼栋数据
+                    tableData1: [
+                        {
+                            id: 1,
+                            name: 'A栋住宅楼',
+                            code: 'A001',
+                            type: '住宅',
+                            area: 'A区',
+                            floorCount: 15,
+                            totalArea: 15000,
+                            status: '正常',
+                            description: '主要住宅楼，配套设施完善',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15']
+                        },
+                        {
+                            id: 2,
+                            name: 'B栋商业楼',
+                            code: 'B001',
+                            type: '商业',
+                            area: 'B区',
+                            floorCount: 8,
+                            totalArea: 20000,
+                            status: '正常',
+                            description: '商业综合体，包含商铺和餐饮',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']
+                        },
+                        {
+                            id: 3,
+                            name: 'C栋办公楼',
+                            code: 'C001',
+                            type: '写字楼',
+                            area: 'C区',
+                            floorCount: 12,
+                            totalArea: 18000,
+                            status: '正常',
+                            description: '现代化办公楼，适合各类企业',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']
+                        },
+                        {
+                            id: 4,
+                            name: 'A栋住宅楼',
+                            code: 'A001',
+                            type: '住宅',
+                            area: 'A区',
+                            floorCount: 15,
+                            totalArea: 15000,
+                            status: '正常',
+                            description: '主要住宅楼，配套设施完善',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'F13', 'F14', 'F15']
+                        },
+                        {
+                            id: 5,
+                            name: 'B栋商业楼',
+                            code: 'B001',
+                            type: '商业',
+                            area: 'B区',
+                            floorCount: 8,
+                            totalArea: 20000,
+                            status: '正常',
+                            description: '商业综合体，包含商铺和餐饮',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']
+                        },
+                        {
+                            id: 6,
+                            name: 'C栋办公楼',
+                            code: 'C001',
+                            type: '写字楼',
+                            area: 'C区',
+                            floorCount: 12,
+                            totalArea: 18000,
+                            status: '正常',
+                            description: '现代化办公楼，适合各类企业',
+                            floors: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12']
+                        }
+                    ],
+                    tableData: [],
+                    // 公共区域数据
+                    publicAreas: [
+                        {
+                            id: 1,
+                            name: '中央花园',
+                            type: '花园',
+                            location: '园区中心',
+                            area: 5000,
+                            status: '正常',
+                            description: '供居民休闲散步的绿化区域'
+                        },
+                        {
+                            id: 2,
+                            name: '地下停车场',
+                            type: '停车场',
+                            location: '园区地下',
+                            area: 8000,
+                            status: '正常',
+                            description: '提供200个停车位'
+                        },
+                        {
+                            id: 3,
+                            name: '健身中心',
+                            type: '健身房',
+                            location: 'A栋1层',
+                            area: 800,
+                            status: '正常',
+                            description: '配备各类健身器材'
+                        }
+                    ],
+                    // 对话框状态
+                    buildingDialogVisible: false, // 楼栋对话框状态
+
+                    areaDialogVisible: false,// 公共区域对话框状态
+                    floorDialogVisible: false,//楼层管理对话框
+                    batchFloorDialogVisible: false,//批量新建楼层对话框状态
+                    singleFloorDialogVisible: false,//单层新建楼层对话框状态
+                    // 对话框标题
+                    buildingDialogTitle: '新增楼栋',
+                    areaDialogTitle: '新增公共区域',
+                    floorDialogTitle: '楼层管理',
+                    singleFloorDialogTitle: '添加楼层',
+                    // 表单数据
+                    buildingForm: {
+                        name: '',
+                        code: '',
+                        type: '',
+                        area: '',
+                        floorCount: 1,
+                        totalArea: '',
+                        status: '正常',
+                        description: ''
+                    },
+                    areaForm: {
+                        name: '',
+                        type: '',
+                        location: '',
+                        area: '',
+                        status: '正常',
+                        description: ''
+                    },
+                    currentArea: {},
+                    batchFloorForm: {
+                        prefix: 'F',
+                        startFloor: 1,
+                        endFloor: 5,
+                        area: '',
+                        usage: '办公'
+                    },
+                    singleFloorForm: {
+                        name: '',
+                        area: '',
+                        usage: '',
+                        status: ''
+                    },
+                    // 表单验证规则
+                    buildingRules: {
+                        name: [
+                            { required: true, message: '请输入楼栋名称', trigger: 'blur' }
+                        ],
+                        code: [
+                            { required: true, message: '请输入楼栋编号', trigger: 'blur' }
+                        ],
+                        type: [
+                            { required: true, message: '请选择楼栋类型', trigger: 'change' }
+                        ],
+                        area: [
+                            { required: true, message: '请选择所在区域', trigger: 'change' }
+                        ],
+                        floorCount: [
+                            { required: true, message: '请输入楼层数量', trigger: 'blur' }
+                        ],
+                        totalArea: [
+                            { required: true, message: '请输入建筑面积', trigger: 'blur' }
+                        ],
+                        status: [
+                            { required: true, message: '请选择使用状态', trigger: 'change' }
+                        ]
+                    },
+                    areaRules: {
+                        name: [
+                            { required: true, message: '请输入区域名称', trigger: 'blur' }
+                        ],
+                        type: [
+                            { required: true, message: '请选择区域类型', trigger: 'change' }
+                        ],
+                        location: [
+                            { required: true, message: '请输入所在位置', trigger: 'blur' }
+                        ],
+                        area: [
+                            { required: true, message: '请输入区域面积', trigger: 'blur' }
+                        ],
+                        status: [
+                            { required: true, message: '请选择使用状态', trigger: 'change' }
+                        ]
+                    },
+                    // 当前操作的楼栋
+                    currentBuilding: {
+                        id: null,
+                        name: '',
+                        code: '',
+                        type: '',
+                        area: '',
+                        floorCount: 1,
+                        totalArea: '',
+                        status: '正常',
+                        description: ''
+                    },
+                    // 当前楼栋的楼层数据
+                    currentBuildingFloors: [],
+                    // 当前操作的楼层
+
+                    currentFloor:{}
+                }
+            },
+            computed: {
+
+                // 批量楼层预览
+                batchFloorPreview() {
+                    const preview = [];
+                    if (this.batchFloorForm.startFloor && this.batchFloorForm.endFloor) {
+                        const start = parseInt(this.batchFloorForm.startFloor);
+                        const end = parseInt(this.batchFloorForm.endFloor);
+                        const prefix = this.batchFloorForm.prefix || '';
+
+                        for (let i = start; i <= end; i++) {
+                            preview.push(`${prefix}${i}`);
+                        }
+                    }
+                    return preview;
+                }
+            },
+            mounted() {
+                this.search();
+            },
+            methods: {
+                indexMethod(index) {
+                    return (this.currentPage - 1) * this.pageSize + index + 1;
+                },
+                // 搜索
+                search() {
+                    let result = [...this.tableData1];
+
+                    if (this.searchForm.name) {
+                        result = result.filter(building =>
+                            building.name.includes(this.searchForm.name)
+                        );
+                    }
+
+                    if (this.searchForm.type) {
+                        result = result.filter(building =>
+                            building.type === this.searchForm.type
+                        );
+                    }
+
+                    if (this.searchForm.area) {
+                        result = result.filter(building =>
+                            building.area === this.searchForm.area
+                        );
+                    }
+                    this.tableData = result;
+                    this.currentPage = 1;
+                },
+                // 分页
+                handleSizeChange(val) {
+                    this.pageSize = val;
+                    this.currentPage = 1;
+                },
+                handleCurrentChange(val) {
+                    this.currentPage = val;
+                },
+                // 添加楼栋操作
+                addBuilding() {
+                    this.buildingDialogTitle = '新增楼栋';
+                    this.buildingForm = {
+                        name: '',
+                        code: '',
+                        type: '',
+                        area: '',
+                        floorCount: 1,
+                        totalArea: '',
+                        status: '正常',
+                        description: ''
+                    };
+                    this.buildingDialogVisible = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.buildingForm) {
+                            this.$refs.buildingForm.clearValidate();
+                        }
+                    });
+                },
+                // 编辑楼栋操作
+                editBuilding(building) {
+                    this.buildingDialogTitle = '编辑楼栋';
+                    this.buildingForm = { ...building };
+                    this.currentBuilding = { ...building };
+                    this.buildingDialogVisible = true;
+                },
+                //查看楼栋详情操作
+                viewBuilding(building) {
+                    this.$alert(`<div>
+                        <p><strong>楼栋名称：</strong>${building.name}</p>
+                        <p><strong>楼栋编号：</strong>${building.code}</p>
+                        <p><strong>楼栋类型：</strong>${building.type}</p>
+                        <p><strong>所在区域：</strong>${building.area}</p>
+                        <p><strong>楼层数量：</strong>${building.floorCount}</p>
+                        <p><strong>建筑面积：</strong>${building.totalArea} ㎡</p>
+                        <p><strong>使用状态：</strong>${building.status}</p>
+                        <p><strong>楼栋描述：</strong>${building.description}</p>
+                    </div>`, '楼栋详情', {
+                        dangerouslyUseHTMLString: true,
+                        customClass: 'building-detail-dialog'
+                    });
+                },
+                // 删除楼栋操作
+                deleteBuilding(building) {
+                    this.$confirm(`此操作将永久删除楼栋 "${building.name}"，是否继续？`, '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        const index = this.tableData.findIndex(b => b.id === building.id);
+                        if (index !== -1) {
+                            this.tableData.splice(index, 1);
+                            this.$message.success('删除成功');
+                        }
+                    }).catch(() => {
+                        //   this.$message.info('已取消删除');
+                    });
+                },
+                saveBuilding() {
+                    this.$refs.buildingForm.validate((valid) => {
+                        if (valid) {
+                            if (this.buildingDialogTitle === '新增楼栋') {
+                                // 新增楼栋
+                                const newBuilding = {
+                                    id: Date.now(),
+                                    ...this.buildingForm,
+                                    floors: this.generateDefaultFloors(this.buildingForm.floorCount)
+                                };
+                                this.tableData.unshift(newBuilding);
+                                this.$message.success('新增成功');
+                            } else {
+                                // 编辑楼栋
+                                // console.log(this.tableData);
+                                // console.log(this.currentBuilding);
+                                const index = this.tableData.findIndex(b => b.id === this.currentBuilding.id);
+                                if (index !== -1) {
+                                    //console.log(333);
+                                    this.tableData.splice(index, 1, {
+                                        ...this.currentBuilding,
+                                        ...this.buildingForm
+                                    });
+                                    this.$message.success('修改成功');
+                                }
+                            }
+                            this.buildingDialogVisible = false;
+                        } else {
+                            return false;
+                        }
+                    });
+                },
+                // 生成默认楼层
+                generateDefaultFloors(count) {
+                    const floors = [];
+                    for (let i = 1; i <= count; i++) {
+                        floors.push(`F${i}`);
+                    }
+                    return floors;
+                },
+                // 公共区域操作
+                addPublicArea() {
+                    this.areaDialogTitle = '新增公共区域';
+                    this.areaForm = {
+                        name: '',
+                        type: '',
+                        location: '',
+                        area: '',
+                        status: '正常',
+                        description: ''
+                    };
+                    this.areaDialogVisible = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.areaForm) {
+                            this.$refs.areaForm.clearValidate();
+                        }
+                    });
+                },
+                // 编辑公共区域操作
+                editPublicArea(area) {
+                    this.areaDialogTitle = '编辑公共区域';
+                    this.areaForm = { ...area };
+                    this.currentArea = { ...area };
+                    this.areaDialogVisible = true;
+                },
+                // 删除公共区域操作
+                deletePublicArea(area) {
+                    this.$confirm(`此操作将永久删除公共区域 "${area.name}"，是否继续？`, '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        const index = this.publicAreas.findIndex(a => a.id === area.id);
+                        if (index !== -1) {
+                            this.publicAreas.splice(index, 1);
+                            this.$message.success('删除成功');
+                        }
+                    }).catch(() => {
+                        //   this.$message.info('已取消删除');
+                    });
+                },
+                // 添加、修改公共区域
+
+                savePublicArea() {
+                    this.$refs.areaForm.validate((valid) => {
+                        if (valid) {
+                            if (this.areaDialogTitle === '新增公共区域') {
+                                // 新增公共区域
+                                const newArea = {
+                                    id: Date.now(),
+                                    ...this.areaForm
+                                };
+                                this.publicAreas.unshift(newArea);
+                                this.$message.success('新增成功');
+                            } else {
+                                // 编辑公共区域
+                                const index = this.publicAreas.findIndex(a => a.id === this.currentArea.id);
+                                console.log(this.publicAreas);
+                                console.log(this.currentArea);
+                                console.log(this.areaForm);
+                                if (index !== -1) {
+                                    this.publicAreas.splice(index, 1, {
+                                        ...this.currentArea,
+                                        ...this.areaForm
+                                    });
+                                    this.$message.success('修改成功');
+                                }
+                            }
+                            this.areaDialogVisible = false;
+                        } else {
+                            return false;
+                        }
+                    });
+                },
+                // 楼层管理
+                manageFloors(building) {
+                    this.currentBuilding = building;
+                    this.floorDialogTitle = `楼层管理 - ${building.name}`;
+
+                    // 生成楼层数据（实际项目中应从后端获取）
+                    this.currentBuildingFloors = [];
+                    for (let i = 0; i < building.floors.length; i++) {
+                        this.currentBuildingFloors.push({
+                            id: i + 1,
+                            name: building.floors[i],
+                            area: Math.floor(Math.random() * 1000) + 500,
+                            usage: ['办公', '商业', '住宅'][Math.floor(Math.random() * 3)],
+                            status: '正常'
+                        });
+                    }
+
+                    this.floorDialogVisible = true;
+                },
+                // 批量楼层创建对话框
+
+                showBatchCreateDialog() {
+                    this.batchFloorForm = {
+                        prefix: 'F',
+                        startFloor: this.currentBuildingFloors.length + 1,
+                        endFloor: this.currentBuildingFloors.length + 5,
+                        area: '',
+                        usage: '办公'
+                    };
+                    this.batchFloorDialogVisible = true;
+                },
+                // 保存批量创建的楼层
+                saveBatchFloors() {
+                    if (!this.batchFloorForm.prefix) {
+                        this.$message.warning('请输入楼层前缀');
+                        return;
+                    }
+
+                    if (this.batchFloorForm.startFloor > this.batchFloorForm.endFloor) {
+                        this.$message.warning('起始楼层不能大于结束楼层');
+                        return;
+                    }
+
+                    // 生成新楼层
+                    const newFloors = [];
+                    for (let i = this.batchFloorForm.startFloor; i <= this.batchFloorForm.endFloor; i++) {
+                        const floorName = `${this.batchFloorForm.prefix}${i}`;
+
+                        // 检查是否已存在
+                        if (!this.currentBuildingFloors.some(f => f.name === floorName)) {
+                            newFloors.push({
+                                id: this.currentBuildingFloors.length + newFloors.length + 1,
+                                name: floorName,
+                                area: this.batchFloorForm.area || 0,
+                                usage: this.batchFloorForm.usage || '办公',
+                                status: '正常'
+                            });
+                        }
+                    }
+
+                    // 添加到当前楼栋
+                    this.currentBuildingFloors.push(...newFloors);
+
+                    // 更新楼栋的楼层列表
+                    const buildingIndex = this.tableData.findIndex(b => b.id === this.currentBuilding.id);
+                    if (buildingIndex !== -1) {
+                        this.tableData[buildingIndex].floors = this.currentBuildingFloors.map(f => f.name);
+                        this.tableData[buildingIndex].floorCount = this.currentBuildingFloors.length;
+                    }
+
+                    this.$message.success(`成功添加 ${newFloors.length} 个楼层`);
+                    this.batchFloorDialogVisible = false;
+                },
+                addSingleFloor() {
+                    this.singleFloorDialogTitle = "添加楼层"
+                    this.singleFloorForm = {
+                        prefix: '',
+                        area: '',
+                        usage: ''
+                    },
+                        this.singleFloorDialogVisible = true;
+                    this.$nextTick(() => {
+                        if (this.$refs.singleFloorForm) {
+                            this.$refs.singleFloorForm.clearValidate();
+                        }
+                    });
+                },
+                saveSingleFloors() {
+                    if (this.singleFloorDialogTitle === '添加楼层') {
+                        if (!this.singleFloorForm.name) {
+                            this.$message.warning('请输入楼层名称');
+                            return;
+                        }
+                        if (this.currentBuildingFloors.some(f => f.name === this.singleFloorForm.name)) {
+                            this.$message.warning('该楼层已存在');
+                            return;
+                        }
+                         
+                        // 添加新楼层
+                        this.currentBuildingFloors.unshift({
+                            id: this.currentBuildingFloors.length + 1,
+                            name: this.singleFloorForm.name,
+                            area: this.singleFloorForm.area||0,
+                            usage: this.singleFloorForm.usage||'办公',
+                            status: '正常'
+                        });
+
+                        // 更新楼栋的楼层列表
+                        const buildingIndex = this.tableData.findIndex(b => b.id === this.currentBuilding.id);
+                        if (buildingIndex !== -1) {
+                            this.tableData[buildingIndex].floors = this.currentBuildingFloors.map(f => f.name);
+                            this.tableData[buildingIndex].floorCount = this.currentBuildingFloors.length;
+                        }
+
+                        this.$message.success('添加成功');
+                    } else {
+                        const index = this.currentBuildingFloors.findIndex(b => b.id === this.currentFloor.id);
+                         if (!this.singleFloorForm.name) {
+                            this.$message.warning('请输入楼层名称');
+                            return;
+                        }
+                        if (this.currentBuildingFloors.some(f => f.name === this.singleFloorForm.name)) {
+                            this.$message.warning('该楼层已存在');
+                            return;
+                        }
+                        if (index !== -1) {
+                            this.currentBuildingFloors.splice(index, 1, {
+                                ...this.currentFloor,
+                                ...this.singleFloorForm
+                            });
+                            // 更新楼栋的楼层列表
+                            const buildingIndex = this.tableData.findIndex(b => b.id === this.currentBuilding.id);
+                            
+                            if (buildingIndex !== -1) {
+                                this.tableData[buildingIndex].floors = this.currentBuildingFloors.map(f => f.name);
+                                this.tableData[buildingIndex].floorCount = this.currentBuildingFloors.length;
+                            }
+                            this.$message.success('修改成功');
+                        }
+                    }
+                    this.singleFloorDialogVisible = false;
+
+                },
+                editFloor(floor) {
+                    // this.$message.info(`编辑楼层: ${floor.name}`);
+                    console.log(floor);
+                    this.singleFloorDialogTitle = "编辑楼层";
+                    this.singleFloorForm = { ...floor }; // 使用展开运算符复制对象
+                    this.currentFloor = { ...floor }; // 保存原始楼层数据，以便在编辑时恢复
+                    this.singleFloorDialogVisible = true;
+                    this.$nextTick(() => {
+                        // 清除表单验证状态，以防之前的错误信息影响新打开的对话框
+                        if (this.$refs.singleFloorForm) {
+                            this.$refs.singleFloorForm.clearValidate(); // 清除表单验证状态
+                        }
+                    });
+                    // 实际项目中这里应该打开一个编辑楼层的对话框
+                },
+                deleteFloor(floor) {
+                    this.$confirm(`此操作将删除楼层 "${floor.name}"，是否继续？`, '提示', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        const index = this.currentBuildingFloors.findIndex(f => f.id === floor.id);
+                        if (index !== -1) {
+                            this.currentBuildingFloors.splice(index, 1);
+
+                            // 更新楼栋的楼层列表
+                            const buildingIndex = this.tableData.findIndex(b => b.id === this.currentBuilding.id);
+                            if (buildingIndex !== -1) {
+                                this.tableData[buildingIndex].floors = this.currentBuildingFloors.map(f => f.name);
+                                this.tableData[buildingIndex].floorCount = this.currentBuildingFloors.length;
+                            }
+
+                            this.$message.success('删除成功');
+                        }
+                    }).catch(() => {
+                        // this.$message.info('已取消删除');
+                    });
+                },
+                // 导出Excel文件的方法
+                exportExcel() {
+                    //因为此处有分页，每页展示10条数据，在方法调用的开始，展示所有数据，导出之后再把条数更改过来
+                    var nowPageSize = this.PageSize
+                    this.PageSize = this.tableData.length;
+                    this.iframehide = true;
+                    // console.log(this.iframehide);
+                    this.$nextTick(function () {
+                        var ws1 = XLSX.utils.table_to_book(document.querySelector('#out-table'), { raw: true });//对应要导出的表格id
+                        console.log(document.querySelector('#out-table'));
+                        console.log(ws1);
+                        /* get binary string as output */
+                        var wbOut = XLSX.write(ws1, {
+                            bookType: "xlsx",
+                            bookSST: true,
+                            type: "array"
+                        });
+                        try {
+                            saveAs(
+                                new Blob([wbOut], { type: "application/octet-stream" }),
+                                "楼栋信息.xlsx"
+                            );
+                        } catch (e) {
+                            if (typeof console !== "undefined") console.log(e, wbOut);
+                        }
+                        this.PageSize = nowPageSize; //表格还原
+                        this.iframehide = false;
+                        return wbOut;
+                    });
+                },
+
+            }
+        });
+    </script>
+</body>
+
+</html>

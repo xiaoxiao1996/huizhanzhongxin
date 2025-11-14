@@ -1,0 +1,122 @@
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+[v-cloak] {
+  display: none;
+}
+#app {
+  width: 100%;
+}
+/* 全局图标不显示文本选择 */
+[class*="el-icon-"] {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  outline: none;
+  caret-color: transparent;
+}
+.no-select {
+  -webkit-user-select: none; /* Chrome, Safari, Opera */
+  -moz-user-select: none;    /* Firefox */
+  -ms-user-select: none;     /* IE/Edge */
+  user-select: none;         /* Standard */
+  cursor: default;
+}
+.iframe {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 5px;
+}
+.iframe1 {
+  width: 100%;
+  height: 99.5%;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 5px;
+}
+.el-header {
+  padding-left: 10px;
+  line-height: 60px;
+}
+.el-header .el-link {
+  font-size: 18px;
+  letter-spacing: 1.5px;
+}
+.el-header .el-breadcrumb {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 20px;
+}
+.el-header .right {
+  display: inline-block;
+  float: right;
+  cursor: pointer;
+}
+.el-header .right .share-button {
+  padding: 0;
+  border: 0;
+  font-size: 25px;
+  background: none;
+  color: #fff;
+}
+.el-header .right .el-badge__content {
+  top: 17px;
+  right: 35px;
+}
+.el-header .right .el-dropdown-link1:first-child {
+  font-size: 22px;
+}
+.el-aside {
+  width: auto !important;
+}
+.el-aside .el-menu-vertical-demo.el-menu {
+  min-height: 100%;
+  border:none;
+}
+.el-aside .el-menu a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-block;
+  width: 100%;
+}
+.el-aside .el-menu .el-submenu .el-menu-item {
+  padding-right: 0;
+}
+.el-menu-item a {
+  color: inherit;
+  text-decoration: none;
+}
+.el-main {
+  background: #ededed;
+}
+.el-main .el-breadcrumb {
+  height: 4%;
+}
+body > .el-container {
+  margin-bottom: 40px;
+}
+.el-menu-vertical-demo:not(.el-menu--collapse) {
+  width: 220px;
+  min-height: 400px;
+}
+.el-dropdown-link {
+  cursor: pointer;
+  color: #409EFF;
+}
+.el-icon-arrow-down {
+  font-size: 12px;
+}
+.programName .el-link{
+  font-size: 20px !important;
+}
+.programName {
+text-align: center;
+    line-height: 60px;
+    background: #20232b;
+}

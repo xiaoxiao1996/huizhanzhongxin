@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/elementui.css">
+    <link rel="stylesheet" href="css/login.css">
+    <script src="js/vue.js"></script>
+    <script src="js/elementui.js"></script>
+    <script src="js/less.min.js"></script>
+    <script src="js/axios.min.js"></script>
+    <script src="js/crypto-js.js"></script>
+    <script src="js/tripledes.js"></script>
+    <script src="js/md5.js"></script>
+    <script src="js/jiami.js"></script>
+    <title></title>
+    <style>
+        .normal{
+            margin-bottom: 11% !important;
+        }
+        .yzbefore{
+            margin-bottom: 7% !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app" :style="{height:screenHeight+'px'}" v-cloak>
+        <div class="login">
+            <div class="login1">
+                <p>用户登录</p>
+                <el-input placeholder="用户名" prefix-icon="el-icon-user-solid" v-model="username" :class="yzhide?'normal':'yzbefore'">
+                </el-input>
+                <el-input placeholder="密码" prefix-icon="el-icon-s-goods" v-model="password" show-password :class="yzhide?'normal':'yzbefore'">
+                </el-input>
+                <el-input placeholder="验证码" prefix-icon="el-icon-s-goods" v-model="yanzhengma" style="width: 70%;" :class="yzhide?'normal':'yzbefore'" v-if="!yzhide">
+                </el-input>
+                <div class="yzm gb" @click="generateCode" v-if="!yzhide">
+                    {{yzm}}
+                </div>
+                <el-button type="primary" @click="login">登录</el-button>
+            </div>
+        </div>
+    </div>
+    <script>
+        var vm = new Vue({
+            el: "#app",
+            data: {
+                screenWidth: document.documentElement.clientWidth,
+                screenHeight: document.documentElement.clientHeight,
+                username: "",
+                password: "",
+                yanzhengma: "",
+                yzm: "",
+                yzhide: false,
+
+            },
+            created() {
+
+            },
+            mounted() {
+                const that = this;
+                window.onresize = function () {
+                    return (function () {
+                        that.screenWidth = document.documentElement.clientWidth;
+                        that.screenHeight = document.documentElement.clientHeight;
+                        console.log(vm.screenHeight);
+                    })()
+                }
+                this.generateCode();
+            },
+            methods: {
+                generateCode() {
+                    // 定义可能的字符（数字和字母，排除容易混淆的字符）
+                    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+                    let code = '';
+
+                    // 生成4位随机验证码
+                    for (let i = 0; i < 4; i++) {
+                        const randomIndex = Math.floor(Math.random() * chars.length);
+                        code += chars[randomIndex];
+                    }
+
+                    this.yzm = code;
+                },
+                login() {
+                    var key = Guid.NewGuid();
+                    // console.log("timeStamp:" + key);
+                    var value = this.password;
+                    var result = encryptByDES(value, key);
+                    // console.log("loginPwd:" + result);
+                    var dataobject = {
+                        tokenValue: "1",
+                        data: {
+                            "loginName": this.username,
+                            "loginPwd": result,
+                            "timeStamp": key
+                        }
+                    }
+                    var shujuobject = JSON.stringify(dataobject);
+                    axios({
+                        method: 'post',
+                        url: 'http://192.168.0.197:8868/LogisticsServiceManager.ashx?action=UserLoginNew',
+                        data: shujuobject,
+                    }).then(function (resp) {
+                        console.log(resp.data);
+                        var result = resp.data;
+                        if (result.ResultCode == 1) {
+                            this.$message.error(result.Mesg);
+                        } else if (result.ResultCode == 0) {
+                            sessionStorage.setItem('loginID', result.UserSet.ds[0].ID);
+                            sessionStorage.setItem('logininfo', vm.username);
+                            sessionStorage.setItem('menuInfo', JSON.stringify(result.ListObj));
+                            sessionStorage.setItem('ToenValue', result.ToenValue);
+                            window.location.href = "index.html";
+                        }
+                    }).catch(resp => {
+                        this.$message.error('登录失败，用户名或密码错误');
+
+                    });
+                },
+
+            }
+        })
+    </script>
+</body>
+
+</html>
