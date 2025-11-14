@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>设备类型管理系统</title>
+    <title>设备类型</title>
     <link rel="stylesheet" href="../../css/elementui.css">
     <link rel="stylesheet" href="../../css/table.css">
     <script src="../../js/vue.js"></script>
@@ -15,43 +15,35 @@
     <script src="../../js/loginfiflter.js"></script>
     <link rel="stylesheet" href="../../css/scrollbar.css">
     <style>
-        .search {
-            padding: 20px;
+        .container {
+            display: flex;
+            height: calc(100vh - 100px);
+            /* margin: 20px; */
+            gap: 20px;
+        }
+        
+        .left-panel {
+            flex: 0 0 200px;
             background: #fff;
             border-radius: 4px;
             box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            overflow: auto;
         }
         
-        .text {
-            font-size: 14px;
-            color: #606266;
-            margin-right: 10px;
+        .right-panel {
+            flex: 1;
+            background: #fff;
+            border-radius: 4px;
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            overflow: auto;
         }
         
-        .searchinput {
-            width: 200px;
-            margin-right: 20px;
+        .search {
+            margin-bottom: 20px;
         }
-        
-        .line {
-            height: 1px;
-            background: #eaeaea;
-            margin: 20px 0;
-        }
-        
-        .el-table {
-            margin-top: 20px;
-        }
-        
-        .type-status-active {
-            color: #67c23a;
-            font-weight: bold;
-        }
-        
-        .type-status-inactive {
-            color: #f56c6c;
-            font-weight: bold;
-        }
+       
         
         .level-tag {
             padding: 4px 8px;
@@ -78,158 +70,136 @@
             background-color: #fef0f0;
             color: #f56c6c;
         }
+        .tree-actions {
+            display: flex;
+            gap: 5px;
+        }
         
-        .header-actions {
+        .selected-node {
+            background-color: #ecf5ff;
+            color: #409eff;
+        }
+        .tree-node {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 4px;
+            margin-bottom: 4px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 20px;
-            padding: 0 20px;
+            font-size: 14px;
+            color: #606060;
+
+        }
+        .tree-node:hover {
+            background-color: #f5f7fa;
         }
         
-        .header-title {
-            font-size: 20px;
-            color: #303133;
-            font-weight: bold;
+        .tree-node.selected {
+            background-color: #ecf5ff;
+            color: #409eff;
         }
         
-        .tree-node {
+        .node-content {
             display: flex;
             align-items: center;
-            padding-left: 20px;
+            gap: 8px;
         }
         
-        .tree-indent {
-            display: inline-block;
+        .node-children {
+            margin-left: 20px;
+        }
+        
+        .expand-icon {
             width: 16px;
-        }
-        
-        .tree-expand-btn {
+            text-align: center;
             cursor: pointer;
-            color: #909399;
-            margin-right: 8px;
-            font-size: 14px;
-            width: 16px;
-            text-align: center;
-        }
-        
-        .tree-expand-btn:hover {
-            color: #409EFF;
-        }
-        
-        .tree-leaf {
-            display: inline-block;
-            width: 16px;
-            margin-right: 8px;
-            text-align: center;
-            color: #c0c4cc;
         }
     </style>
 </head>
 <body>
     <div id="app">
-        <div class="header-actions">
-            <div class="header-title">设备类型管理</div>
-            <div>
-                <el-button type="primary" @click="exportExcel" size="small" icon="el-icon-download">导出</el-button>
-                <el-button type="primary" @click="addDeviceType" style="margin-left: 10px;" size="small" icon="el-icon-plus">添加类型</el-button>
-                <el-button type="success" @click="expandAll" style="margin-left: 10px;" size="small" icon="el-icon-caret-bottom">展开全部</el-button>
-                <el-button type="info" @click="collapseAll" style="margin-left: 10px;" size="small" icon="el-icon-caret-right">折叠全部</el-button>
-            </div>
-        </div>
+   
 
-        <div class="search">
-            <span class="text">类型名称：</span>
-            <el-input v-model="searchValue" placeholder="请输入类型名称" size="small" class="searchinput" clearable></el-input>
-
-            <span class="text">层级：</span>
-            <el-select v-model="levelValue" placeholder="请选择层级" size="small" class="searchinput" clearable>
-                <el-option label="一级设备子系统" value="1"></el-option>
-                <el-option label="二级设备子系统" value="2"></el-option>
-                <el-option label="三级设备子系统" value="3"></el-option>
-                <el-option label="设备类型" value="4"></el-option>
-            </el-select>
-
-            <span class="text">状态：</span>
-            <el-select v-model="statusValue" placeholder="请选择状态" size="small" class="searchinput" clearable>
-                <el-option label="启用" value="active"></el-option>
-                <el-option label="停用" value="inactive"></el-option>
-            </el-select>
-
-            <el-button type="primary" icon="el-icon-search" size="small" @click="search">搜索</el-button>
-            <el-button type="default" icon="el-icon-refresh" size="small" @click="resetSearch">重置</el-button>
-
-            <div class="line"></div>
-
-            <el-table 
-                :data="displayData" 
-                stripe 
-                :header-cell-style="{background: '#f5f7fa', color: '#606266'}" 
-                size="medium" 
-                style="width: 100%"
-                row-key="id"
-            >
-                <template slot="empty">
-                    <el-empty :image-size="60" description="暂无数据"></el-empty>
-                </template>
-
-                <el-table-column label="类型名称" min-width="300">
-                    <template slot-scope="scope">
-                        <div class="tree-node" :style="{ paddingLeft: (scope.row._level * 20 + 10) + 'px' }">
-                            <span 
-                                v-if="scope.row.hasChildren"
-                                class="tree-expand-btn"
-                                @click="toggleExpand(scope.row)"
-                            >
-                                <i :class="scope.row._expanded ? 'el-icon-caret-bottom' : 'el-icon-caret-right'"></i>
-                            </span>
-                            <span v-else class="tree-leaf">
-                                <i class="el-icon-minus"></i>
-                            </span>
-                            {{scope.row.name}}
-                        </div>
-                    </template>
-                </el-table-column>
+        <div class="container">
+            <!-- 左侧树形面板 -->
+            <div class="left-panel">
+           
                 
-                <el-table-column prop="code" label="类型编码" align="center" width="120"></el-table-column>
-                <el-table-column prop="level" label="层级" align="center" width="120">
-                    <template slot-scope="scope">
-                        <span class="level-tag" :class="'level-' + scope.row.level">
-                            {{getLevelText(scope.row.level)}}
-                        </span>
+                <div class="tree-container">
+                    <div v-for="node in displayTreeData" :key="node.id">
+                        <tree-node 
+                            :node="node" 
+                            :selected-node="selectedNode"
+                            @node-click="handleNodeClick"
+                            @toggle-expand="toggleExpand"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧表格面板 -->
+            <div class="right-panel">
+                <div class="search">
+                    <span class="text">类型名称：</span>
+                    <el-input v-model="searchValue" placeholder="请输入类型名称" size="small" class="searchinput" clearable></el-input>
+
+                    <span class="text">层级：</span>
+                    <el-select v-model="levelValue" placeholder="请选择层级" size="small" class="searchinput" clearable>
+                        <el-option label="一级设备子系统" value="1"></el-option>
+                        <el-option label="二级设备子系统" value="2"></el-option>
+                        <el-option label="三级设备子系统" value="3"></el-option>
+                        <el-option label="设备类型" value="4"></el-option>
+                    </el-select>
+                    <el-button type="primary" icon="el-icon-search" size="small" @click="search">搜索</el-button>
+                    <el-button type="primary" @click="exportExcel" size="small" icon="el-icon-download" style="float:right">导出</el-button>
+                <el-button type="primary" @click="addDeviceType" style="margin-left: 10px;float:right" size="small" icon="el-icon-plus"  >添加类型</el-button>
+                    <div class="line"></div>
+                </div>
+
+                <el-table 
+                    :data="tableData.slice((currentPage-1)*pageSize, currentPage*pageSize)"
+                    stripe 
+                    :header-cell-style="{background: '#f5f7fa', color: '#606266'}" 
+                    size="medium" 
+                    style="width: 100%"
+                >
+                    <template slot="empty">
+                        <el-empty :image-size="60" description="暂无数据"></el-empty>
                     </template>
-                </el-table-column>
-                <el-table-column prop="description" label="类型描述" min-width="200" show-overflow-tooltip></el-table-column>
-                <el-table-column prop="status" label="状态" align="center" width="100">
-                    <template slot-scope="scope">
-                        <span :class="scope.row.status === 'active' ? 'type-status-active' : 'type-status-inactive'">
-                            {{scope.row.status === 'active' ? '启用' : '停用'}}
-                        </span>
-                    </template>
-                </el-table-column>
-                <el-table-column prop="sortOrder" label="排序" align="center" width="80"></el-table-column>
-                <el-table-column prop="createTime" label="创建时间" align="center" width="150"></el-table-column>
-                <el-table-column label="操作" width="200" fixed="right" align="center">
-                    <template slot-scope="scope">
-                        <el-button-group>
-                            <el-tooltip class="item" effect="dark" content="编辑" placement="top">
-                                <el-button type="primary" icon="el-icon-edit" size="mini" @click="editDeviceType(scope.row)"></el-button>
-                            </el-tooltip>
-                            <el-tooltip class="item" effect="dark" content="删除" placement="top">
-                                <el-button type="primary" icon="el-icon-delete" size="mini" @click="deleteDeviceType(scope.row)"></el-button>
-                            </el-tooltip>
-                            <el-tooltip class="item" effect="dark" :content="scope.row.status === 'active' ? '停用' : '启用'" placement="top">
-                                <el-button 
-                                    :type="scope.row.status === 'active' ? 'warning' : 'success'" 
-                                    :icon="scope.row.status === 'active' ? 'el-icon-close' : 'el-icon-check'" 
-                                    size="mini" 
-                                    @click="toggleStatus(scope.row)">
-                                </el-button>
-                            </el-tooltip>
-                        </el-button-group>
-                    </template>
-                </el-table-column>
-            </el-table>
+
+                    <el-table-column label="编号" type="index" width="80" align="center" :index="indexMethod"></el-table-column>
+                    <el-table-column prop="name" label="类型名称" min-width="200"></el-table-column>
+                    <el-table-column prop="code" label="类型编码" align="center" width="120"></el-table-column>
+                    <el-table-column prop="level" label="层级" align="center" width="120">
+                        <template slot-scope="scope">
+                            <span class="level-tag" :class="'level-' + scope.row.level">
+                                {{getLevelText(scope.row.level)}}
+                            </span>
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="description" label="类型描述" min-width="120" show-overflow-tooltip></el-table-column>
+                    <!-- <el-table-column prop="sortOrder" label="排序" align="center" width="80"></el-table-column> -->
+                    <el-table-column prop="createTime" label="创建时间" align="center" width="150"></el-table-column>
+                    <el-table-column label="操作" width="200" fixed="right" align="center">
+                        <template slot-scope="scope">
+                            <el-button-group>
+                                <el-tooltip class="item" effect="dark" content="编辑" placement="top">
+                                    <el-button type="primary" icon="el-icon-edit" size="mini" @click="editDeviceType(scope.row)"></el-button>
+                                </el-tooltip>
+                                <el-tooltip class="item" effect="dark" content="删除" placement="top">
+                                    <el-button type="primary" icon="el-icon-delete" size="mini" @click="deleteDeviceType(scope.row)"></el-button>
+                                </el-tooltip>
+                                
+                            </el-button-group>
+                        </template>
+                    </el-table-column>
+                </el-table>
+                       <el-pagination @size-change="handleSizeChange" @current-change="handleCurrentChange"
+                :current-page="currentPage" :page-sizes="[5, 10, 20]" :page-size="pageSize"
+                layout="total, sizes, prev, pager, next, jumper" :total="tableData.length" style="margin-top: 15px;">
+            </el-pagination>
+            </div>
         </div>
 
         <!-- 添加/编辑对话框 -->
@@ -272,12 +242,6 @@
                     </el-select>
                 </el-form-item>
 
-                <el-form-item label="状态" prop="status">
-                    <el-radio-group v-model="form.status">
-                        <el-radio label="active">启用</el-radio>
-                        <el-radio label="inactive">停用</el-radio>
-                    </el-radio-group>
-                </el-form-item>
 
                 <el-form-item label="类型描述">
                     <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入类型描述" maxlength="200"
@@ -294,14 +258,78 @@
     </div>
     
     <script>
+        // 树节点组件
+        const TreeNode = {
+            name: 'TreeNode',
+            template: `
+                <div>
+                    <div 
+                        class="tree-node" 
+                        :class="{ selected: selectedNode && selectedNode.id === node.id }"
+                        :style="{ paddingLeft: (node._level * 20 + 12) + 'px' }"
+                        @click="$emit('node-click', node)"
+                    >
+                        <div class="node-content">
+                            <span 
+                                v-if="node.hasChildren"
+                                class="expand-icon"
+                                @click.stop="$emit('toggle-expand', node)"
+                            >
+                                <i :class="node._expanded ? 'el-icon-caret-bottom' : 'el-icon-caret-right'"></i>
+                                
+                            </span>
+                            <span v-else class="expand-icon">
+                                
+                            </span>
+                            <span>
+                                 <i :class="node._expanded ? 'el-icon-folder-opened' : 'el-icon-folder'"></i>
+                            </span>
+                            <span>{{node.name}}</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 递归渲染子节点 -->
+                    <div v-if="node._expanded && node.children && node.children.length > 0">
+                        <tree-node 
+                            v-for="child in node.children" 
+                            :key="child.id"
+                            :node="child" 
+                            :selected-node="selectedNode"
+                            @node-click="$emit('node-click', $event)"
+                            @toggle-expand="$emit('toggle-expand', $event)"
+                        />
+                    </div>
+                </div>
+            `,
+            props: {
+                node: Object,
+                selectedNode: Object
+            },
+            methods: {
+                getLevelText(level) {
+                    const levelMap = {
+                        '1': '一级设备子系统',
+                        '2': '二级设备子系统',
+                        '3': '三级设备子系统',
+                        '4': '设备类型'
+                    };
+                    return levelMap[level] || '未知层级';
+                }
+            }
+        };
+
         new Vue({
             el: '#app',
+            components: {
+                TreeNode
+            },
             data() {
                 return {
                     searchValue: '',
                     levelValue: '',
                     statusValue: '',
-                    // 原始数据，不包含树形结构
+                    selectedNode: null,
+                    // 原始数据
                     originalData: [
                         {
                             id: 1,
@@ -425,7 +453,9 @@
                             createTime: '2025-01-20'
                         }
                     ],
-                    displayData: [],
+                    tableData: [],
+                    displayTreeData: [],
+                    expandState: new Map(),
                     dialogVisible: false,
                     dialogTitle: '添加设备类型',
                     currentDeviceType: {
@@ -466,14 +496,20 @@
                             { required: true, message: '请输入排序值', trigger: 'blur' },
                             { type: 'number', message: '必须为数字值', trigger: 'blur', transform: value => Number(value) }
                         ]
-                    }
+                    },
+                    currentPage: 1,
+                    pageSize: 5,
                 }
             },
             mounted() {
                 // 初始化数据
                 this.initTreeData();
+                this.refreshTableData();
             },
             methods: {
+                  indexMethod(index) {
+                    return (this.currentPage - 1) * this.pageSize + index + 1;
+                },
                 getLevelText(level) {
                     const levelMap = {
                         '1': '一级设备子系统',
@@ -486,92 +522,58 @@
                 
                 // 初始化树形数据
                 initTreeData() {
-                    this.displayData = this.buildTree(this.originalData);
+                    // 初始化所有节点的展开状态为false
+                    this.originalData.forEach(item => {
+                        if (!this.expandState.has(item.id)) {
+                            this.expandState.set(item.id, false);
+                        }
+                    });
+                    this.refreshTreeData();
                 },
                 
-                // 构建树形结构
+                // 刷新树形数据
+                refreshTreeData() {
+                    this.displayTreeData = this.buildTree(this.originalData);
+                },
+                
+                // 构建完整的树形结构
                 buildTree(data, parentId = null, level = 0) {
                     const result = [];
                     const items = data.filter(item => item.parentId === parentId);
                     
                     items.forEach(item => {
                         const children = this.buildTree(data, item.id, level + 1);
+                        const hasChildren = children.length > 0;
+                        const isExpanded = this.expandState.get(item.id);
+                        
                         const node = {
                             ...item,
                             _level: level,
-                            _expanded: true, // 默认展开
-                            hasChildren: children.length > 0
+                            _expanded: isExpanded,
+                            hasChildren: hasChildren,
+                            children: hasChildren ? children : []
                         };
                         
-                        // 如果有子节点且节点是展开状态，则添加子节点
-                        if (children.length > 0 && node._expanded) {
-                            result.push(node);
-                            result.push(...children);
-                        } else {
-                            result.push(node);
-                        }
+                        result.push(node);
                     });
                     
                     return result.sort((a, b) => a.sortOrder - b.sortOrder);
                 },
                 
-                // 搜索功能
-                search() {
-                    let filteredData = [...this.originalData];
-                    
-                    // 类型名称筛选
-                    if (this.searchValue && this.searchValue.trim() !== '') {
-                        filteredData = filteredData.filter(item =>
-                            item.name.includes(this.searchValue.trim())
-                        );
-                    }
-                    
-                    // 层级筛选
-                    if (this.levelValue && this.levelValue !== '') {
-                        filteredData = filteredData.filter(item =>
-                            item.level === this.levelValue
-                        );
-                    }
-                    
-                    // 状态筛选
-                    if (this.statusValue && this.statusValue !== '') {
-                        filteredData = filteredData.filter(item =>
-                            item.status === this.statusValue
-                        );
-                    }
-                    
-                    // 重新构建树形结构
-                    this.displayData = this.buildTree(filteredData);
-                },
-                
-                // 重置搜索
-                resetSearch() {
-                    this.searchValue = '';
-                    this.levelValue = '';
-                    this.statusValue = '';
-                    this.initTreeData();
-                },
-                
-                // 切换节点展开状态
-                toggleExpand(row) {
-                    // 找到所有子节点
-                    const children = this.findAllChildren(row.id);
-                    
-                    if (row._expanded) {
-                        // 折叠：从displayData中移除子节点
-                        this.displayData = this.displayData.filter(item => 
-                            !children.some(child => child.id === item.id)
-                        );
+                // 刷新表格数据
+                refreshTableData() {
+                    // 如果没有选中节点，显示所有数据
+                    if (!this.selectedNode) {
+                        this.tableData = [...this.originalData];
                     } else {
-                        // 展开：在当前位置插入子节点
-                        const index = this.displayData.findIndex(item => item.id === row.id);
-                        if (index !== -1) {
-                            this.displayData.splice(index + 1, 0, ...children);
-                        }
+                        // 显示选中节点及其所有子节点
+                        const selectedNodeId = this.selectedNode.id;
+                        const allChildren = this.findAllChildren(selectedNodeId);
+                        this.tableData = [this.selectedNode, ...allChildren];
                     }
                     
-                    // 切换展开状态
-                    row._expanded = !row._expanded;
+                    // 应用搜索筛选
+                    this.applySearchFilter();
                 },
                 
                 // 查找所有子节点
@@ -588,30 +590,47 @@
                     return result;
                 },
                 
-                // 展开全部
-                expandAll() {
-                    this.displayData = this.buildTree(this.originalData);
+                // 应用搜索筛选
+                applySearchFilter() {
+                    let filteredData = [...this.tableData];
+                    
+                    // 类型名称筛选
+                    if (this.searchValue && this.searchValue.trim() !== '') {
+                        filteredData = filteredData.filter(item =>
+                            item.name.includes(this.searchValue.trim())
+                        );
+                    }
+                    
+                    // 层级筛选
+                    if (this.levelValue && this.levelValue !== '') {
+                        filteredData = filteredData.filter(item =>
+                            item.level === this.levelValue
+                        );
+                    }
+                    
+                    
+                    this.tableData = filteredData;
                 },
-                
-                // 折叠全部
-                collapseAll() {
-                    // 只显示一级节点
-                    this.displayData = this.originalData
-                        .filter(item => item.parentId === null)
-                        .map(item => ({
-                            ...item,
-                            _level: 0,
-                            _expanded: false,
-                            hasChildren: this.originalData.some(child => child.parentId === item.id)
-                        }));
+                // 搜索功能
+                search() {
+                    this.refreshTableData();
                 },
-                
+                // 树节点点击事件
+                handleNodeClick(node) {
+                    this.selectedNode = node;
+                    this.refreshTableData();
+                },
+                // 切换节点展开状态
+                toggleExpand(node) {
+                    const newExpandedState = !this.expandState.get(node.id);
+                    this.expandState.set(node.id, newExpandedState);
+                    this.refreshTreeData();
+                },
                 addDeviceType() {
                     this.dialogTitle = '添加设备类型';
                     this.dialogVisible = true;
                     this.updateParentOptions();
                 },
-                
                 editDeviceType(deviceType) {
                     this.dialogTitle = '编辑设备类型';
                     this.dialogVisible = true;
@@ -619,7 +638,6 @@
                     this.form = { ...deviceType };
                     this.updateParentOptions();
                 },
-                
                 deleteDeviceType(deviceType) {
                     // 检查是否有子类型
                     const hasChildren = this.originalData.some(item => item.parentId === deviceType.id);
@@ -627,7 +645,6 @@
                         this.$message.error('该类型下存在子类型，无法删除');
                         return;
                     }
-                    
                     this.$confirm(`此操作将永久删除设备类型 "${deviceType.name}"，是否继续？`, '提示', {
                         confirmButtonText: '确定',
                         cancelButtonText: '取消',
@@ -636,34 +653,15 @@
                         const index = this.originalData.findIndex(item => item.id === deviceType.id);
                         if (index !== -1) {
                             this.originalData.splice(index, 1);
+                            this.expandState.delete(deviceType.id);
                             this.$message.success('删除成功');
-                            this.initTreeData();
+                            this.refreshTreeData();
+                            this.refreshTableData();
                         }
                     }).catch(() => {
                         this.$message.info('已取消删除');
                     });
                 },
-                
-                toggleStatus(deviceType) {
-                    const newStatus = deviceType.status === 'active' ? 'inactive' : 'active';
-                    const statusText = newStatus === 'active' ? '启用' : '停用';
-                    
-                    this.$confirm(`确定要${statusText}设备类型 "${deviceType.name}" 吗？`, '提示', {
-                        confirmButtonText: '确定',
-                        cancelButtonText: '取消',
-                        type: 'warning'
-                    }).then(() => {
-                        const index = this.originalData.findIndex(item => item.id === deviceType.id);
-                        if (index !== -1) {
-                            this.originalData[index].status = newStatus;
-                            this.$message.success(`${statusText}成功`);
-                            this.initTreeData();
-                        }
-                    }).catch(() => {
-                        this.$message.info('已取消操作');
-                    });
-                },
-                
                 handleLevelChange(level) {
                     this.form.parentId = null;
                     this.updateParentOptions();
@@ -712,6 +710,7 @@
                                     createTime: new Date().toISOString().split('T')[0]
                                 };
                                 this.originalData.push(newDeviceType);
+                                this.expandState.set(newDeviceType.id, true);
                                 this.$message.success('添加成功');
                             } else {
                                 // 编辑类型
@@ -725,14 +724,21 @@
                                 }
                             }
                             this.closeDialog();
-                            this.initTreeData();
+                            this.refreshTreeData();
+                            this.refreshTableData();
                         } else {
                             this.$message.error('请填写完整信息');
                             return false;
                         }
                     });
                 },
-                
+                  handleSizeChange(val) {
+                    this.pageSize = val;
+                    this.currentPage = 1;
+                },
+                handleCurrentChange(val) {
+                    this.currentPage = val;
+                },
                 exportExcel() {
                     try {
                         // 创建工作簿
@@ -757,7 +763,7 @@
                         XLSX.utils.book_append_sheet(wb, ws, '设备类型');
                         
                         // 生成Excel文件并下载
-                        XLSX.writeFile(wb, '设备类型列表.xlsx');
+                        XLSX.writeFile(wb, '设备类型.xlsx');
                         
                         this.$message.success('导出成功');
                     } catch (e) {
